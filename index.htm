@@ -14,6 +14,71 @@
     <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
 </head>
 <body class="bg-gray-900 text-white">
+    <!-- Left Menu -->
+    <div id="left-menu" class="fixed left-0 top-0 h-full bg-gray-800 w-64 transform -translate-x-full transition-transform duration-300 ease-in-out z-50">
+        <div class="p-4">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold">Menu</h2>
+                <button id="close-left-menu" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <!-- Profile Section -->
+                <div class="profile-section border-b border-gray-700 pb-4">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-12 h-12 rounded-full bg-blue-500 flex items-center justify-center">
+                            <i class="fas fa-user text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold" id="profile-name">Guest User</h3>
+                            <p class="text-sm text-gray-400" id="profile-level">Beginner Typist</p>
+                        </div>
+                    </div>
+                </div>
+                <!-- Statistics Section -->
+                <div class="stats-section border-b border-gray-700 pb-4">
+                    <h3 class="font-bold mb-3">Your Statistics</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="stat-item">
+                            <p class="text-sm text-gray-400">Best WPM</p>
+                            <p class="font-bold" id="best-wpm">0</p>
+                        </div>
+                        <div class="stat-item">
+                            <p class="text-sm text-gray-400">Tests Taken</p>
+                            <p class="font-bold" id="tests-count">0</p>
+                        </div>
+                        <div class="stat-item">
+                            <p class="text-sm text-gray-400">Avg. Accuracy</p>
+                            <p class="font-bold" id="avg-accuracy">0%</p>
+                        </div>
+                        <div class="stat-item">
+                            <p class="text-sm text-gray-400">Practice Time</p>
+                            <p class="font-bold" id="total-time">0 min</p>
+                        </div>
+                    </div>
+                </div>
+                <!-- Navigation Links -->
+                <div class="nav-links space-y-2">
+                    <button class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
+                        <i class="fas fa-chart-line mr-2"></i> Progress
+                    </button>
+                    <button class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
+                        <i class="fas fa-trophy mr-2"></i> Achievements
+                    </button>
+                    <button class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
+                        <i class="fas fa-cog mr-2"></i> Settings
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Toggle Button -->
+    <button id="toggle-left-menu" class="fixed left-4 top-4 z-40 p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition-colors">
+        <i class="fas fa-bars"></i>
+    </button>
+
     <div class="container mx-auto px-4 py-8">
         <header class="mb-8 text-center">
             <h1 class="text-4xl font-bold">Typing Speed Test <i class="fas fa-keyboard"></i></h1>
@@ -26,10 +91,33 @@
                 </button>
                 <div id="menu-content" class="hidden absolute right-0 mt-2 w-48 bg-white text-black rounded shadow-lg z-10">
                     <div class="p-4">
+                        <div class="mb-4">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" id="sound-toggle" class="form-checkbox h-4 w-4 text-blue-500">
+                                <span class="ml-2">Sound Effects</span>
+                            </label>
+                        </div>
                         <p class="font-bold mb-2">Dynamic Difficulty:</p>
                         <button id="easy-mode" class="block w-full text-left px-4 py-2 hover:bg-gray-200">Easy</button>
                         <button id="medium-mode" class="block w-full text-left px-4 py-2 hover:bg-gray-200">Medium</button>
                         <button id="hard-mode" class="block w-full text-left px-4 py-2 hover:bg-gray-200">Hard</button>
+                        <div class="mt-4 pt-4 border-t">
+                            <p class="font-bold mb-2">Personal Bests:</p>
+                            <div id="personal-bests" class="text-sm">
+                                <div class="flex justify-between py-1">
+                                    <span>Easy:</span>
+                                    <span id="pb-easy">--</span>
+                                </div>
+                                <div class="flex justify-between py-1">
+                                    <span>Medium:</span>
+                                    <span id="pb-medium">--</span>
+                                </div>
+                                <div class="flex justify-between py-1">
+                                    <span>Hard:</span>
+                                    <span id="pb-hard">--</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -45,13 +133,86 @@
                         <span id="milestone-50" class="hidden">50% completed</span>
                     </div>
                 </div>
+                <!-- Add real-time stats display -->
+                <div id="real-time-stats" class="mt-4 grid grid-cols-2 gap-4">
+                    <div class="stat-display bg-gray-800 p-3 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-400 text-sm">Current WPM</p>
+                                <p class="text-2xl font-bold"><span id="current-wpm">0</span></p>
+                            </div>
+                            <i class="fas fa-tachometer-alt text-xl text-blue-400"></i>
+                        </div>
+                    </div>
+                    <div class="stat-display bg-gray-800 p-3 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-400 text-sm">Current Accuracy</p>
+                                <p class="text-2xl font-bold"><span id="current-accuracy">0</span>%</p>
+                            </div>
+                            <i class="fas fa-bullseye text-xl text-green-400"></i>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div id="results-container" class="hidden">
-                <p id="wpm">WPM: <span id="wpm-value"></span> <i class="fas fa-tachometer-alt"></i></p>
-                <p id="accuracy">Accuracy: <span id="accuracy-value"></span> <i class="fas fa-bullseye"></i></p>
-                <div class="button-container mt-4">
-                    <button id="restart-button" class="p-2 bg-blue-500 rounded hover:bg-blue-700"><i class="fas fa-redo"></i> Restart</button>
-                    <button id="next-button" class="p-2 bg-green-500 rounded hover:bg-green-700"><i class="fas fa-arrow-right"></i> Next</button>
+            <div id="results-container" class="hidden bg-gradient-to-br from-gray-800 to-gray-900 p-6 rounded-lg shadow-xl">
+                <div class="text-center mb-6">
+                    <h2 class="text-2xl font-bold mb-2">Test Results</h2>
+                    <p class="text-gray-400">Keep practicing to improve your score!</p>
+                </div>
+                <div class="grid grid-cols-2 gap-6 mb-6">
+                    <div class="stat-card bg-gray-700 p-4 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-400 text-sm">Words Per Minute</p>
+                                <p class="text-3xl font-bold"><span id="wpm-value">0</span></p>
+                            </div>
+                            <i class="fas fa-tachometer-alt text-2xl text-blue-400"></i>
+                        </div>
+                    </div>
+                    <div class="stat-card bg-gray-700 p-4 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-400 text-sm">Accuracy</p>
+                                <p class="text-3xl font-bold"><span id="accuracy-value">0</span>%</p>
+                            </div>
+                            <i class="fas fa-bullseye text-2xl text-green-400"></i>
+                        </div>
+                    </div>
+                    <div class="stat-card bg-gray-700 p-4 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-400 text-sm">Characters</p>
+                                <p class="text-3xl font-bold"><span id="characters-value">0</span></p>
+                            </div>
+                            <i class="fas fa-keyboard text-2xl text-purple-400"></i>
+                        </div>
+                    </div>
+                    <div class="stat-card bg-gray-700 p-4 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-400 text-sm">Time</p>
+                                <p class="text-3xl font-bold"><span id="time-value">0:00</span></p>
+                            </div>
+                            <i class="fas fa-clock text-2xl text-yellow-400"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="achievements-preview mb-6 bg-gray-700 p-4 rounded-lg">
+                    <h3 class="text-lg font-bold mb-2">Achievements Earned</h3>
+                    <div id="results-achievements" class="flex gap-2 flex-wrap">
+                        <!-- Achievements will be inserted here -->
+                    </div>
+                </div>
+                <div class="button-container flex gap-4 justify-center">
+                    <button id="restart-button" class="flex items-center gap-2 px-6 py-3 bg-blue-500 rounded-lg hover:bg-blue-600 transition-colors">
+                        <i class="fas fa-redo"></i>
+                        <span>Try Again</span>
+                    </button>
+                    <button id="next-button" class="flex items-center gap-2 px-6 py-3 bg-green-500 rounded-lg hover:bg-green-600 transition-colors">
+                        <span>Next Test</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
             </div>
         </main>
