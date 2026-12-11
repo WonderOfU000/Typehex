@@ -32,7 +32,7 @@
                         </div>
                         <div>
                             <h3 class="font-bold" id="profile-name">Guest User</h3>
-                            <p class="text-sm text-gray-400" id="profile-level">Beginner Typist</p>
+                            <p class="text-sm text-gray-400" id="profile-level">🌱 Learner</p>
                         </div>
                     </div>
                 </div>
@@ -57,16 +57,27 @@
                             <p class="font-bold" id="total-time">0 min</p>
                         </div>
                     </div>
+                    <div class="practice-streak mt-3">
+                        <div class="flex justify-between text-sm">
+                            <span>Daily streak</span>
+                            <strong id="daily-streak">0 days</strong>
+                        </div>
+                        <div class="goal-track mt-2"><div id="daily-goal-progress"></div></div>
+                        <p class="text-xs text-gray-400 mt-1"><span id="daily-goal-count">0</span> / <span id="daily-goal-target">5</span> tests today</p>
+                    </div>
                 </div>
                 <!-- Navigation Links -->
                 <div class="nav-links space-y-2">
-                    <button class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
+                    <button id="progress-menu-button" class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
                         <i class="fas fa-chart-line mr-2"></i> Progress
                     </button>
                     <button class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
                         <i class="fas fa-trophy mr-2"></i> Achievements
                     </button>
-                    <button class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
+                    <button id="titles-menu-button" class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
+                        <i class="fas fa-id-badge mr-2"></i> Titles
+                    </button>
+                    <button id="settings-menu-button" class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
                         <i class="fas fa-cog mr-2"></i> Settings
                     </button>
                 </div>
@@ -89,18 +100,29 @@
                 <button id="menu-button" class="p-2 bg-blue-500 rounded hover:bg-blue-700">
                     <i class="fas fa-cog"></i> Settings
                 </button>
-                <div id="menu-content" class="hidden absolute right-0 mt-2 w-48 bg-white text-black rounded shadow-lg z-10">
+                <div id="menu-content" class="hidden absolute right-0 mt-2 w-72 bg-white text-black rounded shadow-lg z-10">
                     <div class="p-4">
                         <div class="mb-4">
                             <label class="flex items-center cursor-pointer">
                                 <input type="checkbox" id="sound-toggle" class="form-checkbox h-4 w-4 text-blue-500">
-                                <span class="ml-2">Sound Effects</span>
+                                <span class="ml-2">Sound</span>
                             </label>
                         </div>
                         <p class="font-bold mb-2">Dynamic Difficulty:</p>
                         <button id="easy-mode" class="block w-full text-left px-4 py-2 hover:bg-gray-200">Easy</button>
                         <button id="medium-mode" class="block w-full text-left px-4 py-2 hover:bg-gray-200">Medium</button>
                         <button id="hard-mode" class="block w-full text-left px-4 py-2 hover:bg-gray-200">Hard</button>
+                        <div class="mt-3">
+                            <label class="block text-sm font-bold mb-1" for="timed-mode">Timed test</label>
+                            <select id="timed-mode" class="w-full rounded border px-2 py-1 text-sm">
+                                <option value="0">Untimed</option>
+                                <option value="5">5 seconds</option>
+                                <option value="10">10 seconds</option>
+                                <option value="30">30 seconds</option>
+                                <option value="60">1 minute</option>
+                                <option value="300">5 minutes</option>
+                            </select>
+                        </div>
                         <div class="mt-4 pt-4 border-t">
                             <p class="font-bold mb-2">Personal Bests:</p>
                             <div id="personal-bests" class="text-sm">
@@ -126,6 +148,7 @@
                     <p id="text-to-type" class="text-lg">Type this sentence to test your speed and accuracy.</p>
                     <div id="timer" class="text-lg bg-gray-800 px-4 py-2 rounded"><i class="fas fa-clock"></i> <span id="time-display">00:00</span></div>
                 </div>
+                <p id="daily-challenge-banner" class="daily-challenge-banner hidden"></p>
                 <input type="text" id="user-input" class="w-full p-2 mt-4 border rounded text-black" autocomplete="off" autofocus>
                 <div id="progress-bar-container" class="mt-4 bg-gray-800 rounded h-6">
                     <div id="progress-bar" class="bg-blue-500 h-full rounded" style="width: 0%;"></div>
@@ -159,6 +182,7 @@
                 <div class="text-center mb-6">
                     <h2 class="text-2xl font-bold mb-2">Test Results</h2>
                     <p class="text-gray-400">Keep practicing to improve your score!</p>
+                    <p id="daily-challenge-result" class="daily-challenge-result hidden"></p>
                 </div>
                 <div class="grid grid-cols-2 gap-6 mb-6">
                     <div class="stat-card bg-gray-700 p-4 rounded-lg">
