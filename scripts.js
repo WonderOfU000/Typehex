@@ -27,40 +27,144 @@ const profileLevel = document.getElementById('profile-level');
 
 const STORAGE_KEY = 'typingTestStats';
 let soundEnabled = localStorage.getItem('soundEnabled') === 'true';
-const keySound = new Audio('https://www.soundjay.com/buttons/sounds/button-10.mp3');
-const errorSound = new Audio('https://www.soundjay.com/buttons/sounds/button-21.mp3');
+const savedTypingFeedback = localStorage.getItem('wordErrorShake');
+let typingFeedbackEnabled = savedTypingFeedback === 'true';
+if (savedTypingFeedback === null) {
+    localStorage.setItem('wordErrorShake', 'false');
+}
+let keyPressMarkerEnabled = localStorage.getItem('keyPressMarker') === 'true';
+const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+let soundContext;
+
+function setSoundEnabled(enabled) {
+    soundEnabled = enabled;
+    localStorage.setItem('soundEnabled', String(enabled));
+    const soundToggle = document.getElementById('sound-toggle');
+    if (soundToggle) soundToggle.checked = enabled;
+}
+
+function playTone(frequency, duration, waveform = 'sine') {
+    if (!AudioContextConstructor) {
+        console.warn('Web Audio API is not supported; sound feedback is unavailable.');
+        return;
+    }
+
+    soundContext ??= new AudioContextConstructor();
+    if (soundContext.state === 'suspended') {
+        void soundContext.resume().catch((error) => {
+            console.error('Unable to resume sound feedback.', error);
+        });
+    }
+
+    const oscillator = soundContext.createOscillator();
+    const gain = soundContext.createGain();
+    const startTime = soundContext.currentTime;
+    oscillator.type = waveform;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.08, startTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    oscillator.connect(gain);
+    gain.connect(soundContext.destination);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration);
+}
 
 const sampleTexts = {
     easy: [
-        "The quick brown fox jumps over the lazy dog with a swift leap across the grassy field.",
-        "Pack my box with five dozen liquor jugs, then place them carefully on the shelf by the door.",
-        "How much wood would a woodchuck chuck if a woodchuck could chuck wood and not tire?",
-        "Silly Sally swiftly shooed seven silly sheep through the field, making sure none got lost or strayed."
+        "The small dog ran past the gate.",
+        "Soft rain tapped against the roof.",
+        "A red kite rose above the trees.",
+        "Warm bread rested beside the window.",
+        "Bright stars appeared after sunset.",
+        "Sam carried a blue bag home.",
+        "The train crossed the old bridge.",
+        "Green frogs rested near the pond.",
+        "Fresh flowers filled the quiet room.",
+        "A cool breeze moved the curtains.",
+        "The baker opened shop before dawn.",
+        "Children laughed beside the fountain.",
+        "Clouds moved slowly across the blue sky.",
+        "Lee found a smooth stone near the path.",
+        "One yellow leaf landed on the bench.",
+        "Fresh paint dried beside the garden gate.",
+        "The little boat rocked beside the dock.",
+        "Morning light reached the kitchen floor.",
+        "Two rabbits rested under the apple tree.",
+        "A paper plane sailed across the room.",
+        "Grandma planted beans in a small pot.",
+        "The cat watched birds from the porch.",
+        "Cool water flowed over the flat rocks.",
+        "Music drifted from the open window."
     ],
     medium: [
-        "How razorback-jumping frogs can level six piqued gymnasts with incredible skill and precision, especially when they need to land on the highest platforms.",
-        "Amazingly few discotheques provide jukeboxes that play all the songs you love and cherish, bringing back memories of past dances and music-filled nights.",
-        "Zany yellow jackets waxed a big jeep for kids quickly, driving down a winding road where the trees seemed to whisper secrets of the past.",
-        "Two lazy dogs slept soundly under the big tree near the fence, basking in the warm sunlight while birds chirped softly above them in the branches.",
-        "The weather today is cold, but the sun is shining brightly, making it an unusual sight for the time of year, as the frost melts away slowly.",
-        "A sharp wind blew through the forest, causing the leaves to scatter everywhere as the storm approached, darkening the sky and bringing with it an eerie stillness in the air that was felt deep in the bones.",
-        "The giant mountain loomed in the distance, its peak hidden in the misty clouds that hung ominously above, as if concealing secrets that only the bravest adventurers dared to uncover with each passing day and daring step.",
-        "The city streets were bustling with life, yet a sense of mystery hung in the air as if everyone had a secret, and every corner held an untold story waiting to unfold, just beyond the reach of ordinary eyes and inquisitive minds.",
-        "The old library stood at the edge of the town, its ancient oak doors creaking open as the wind howled through the empty halls, a silent witness to the countless stories that had been read and forgotten within its walls over the years, waiting for the next curious visitor.",
-        "After hours of driving through the barren desert, the group finally stumbled upon a small oasis, where the shimmering water provided a fleeting glimpse of hope before the relentless heat of the sun took over once more, overwhelming their senses with its intensity and leaving them longing for relief."
+        "Mira followed the narrow trail beyond the garden.",
+        "A distant bell rang as evening settled over town.",
+        "The careful painter mixed blue with a touch of gold.",
+        "Wind carried the scent of pine across the lake.",
+        "Our paper boat drifted beneath the wooden footbridge.",
+        "A patient fox watched the hikers from the ridge.",
+        "The old clock kept time through the quiet night.",
+        "Clouds gathered quickly above the open market.",
+        "A silver key rested inside the folded map.",
+        "The village band practiced beneath the hall windows.",
+        "Fresh snow softened every sound along the path.",
+        "Niko placed each bright shell beside the lantern.",
+        "The small museum displayed tools from another century.",
+        "At sunrise, the harbor filled with fishing boats.",
+        "A warm cup of tea waited near the book.",
+        "Before the rain arrived, the neighbors covered their garden chairs.",
+        "An orange lantern glowed beside the trail marker.",
+        "The mechanic listened closely for a rattle beneath the hood.",
+        "During lunch, we planned a route along the coast.",
+        "Clouds parted briefly above the crowded station platform.",
+        "Her notebook held a careful sketch of the old lighthouse.",
+        "Each morning, the baker stacked warm loaves behind the counter.",
+        "A narrow footpath connected the orchard to the river road.",
+        "Rainwater collected in the stone basin near the entrance.",
+        "The guide described how the bridge survived the winter floods.",
+        "By afternoon, the market stalls were bright with fresh fruit.",
+        "Several musicians tuned their instruments before the final rehearsal."
     ],
     hard: [
-        "Jovial jock drives big Ford quiz taxi, as the crowd watches in admiration and awe, cheering loudly from the sidelines while he speeds through the streets.",
-        "Grumpy wizards make toxic brew for the evil Queen and Jack, who seek vengeance on the one who betrayed them long ago under the light of the full moon.",
-        "Twelve crazy zebras fought a big monster with ferocity and zeal, without hesitation, running and leaping with determination, ready to defend their home at any cost.",
-        "The six slippery snails slid swiftly southward while staying in formation, moving with precision as the thick fog began to roll in, cloaking the path ahead.",
-        "Under the blazing sun, fourteen hefty foxes swiftly jumped over high fences, their tails trailing behind like comets in the night sky, as the cool breeze from the distant mountains filled the air.",
-        "The majestic eagle soared high above the rugged cliffs, casting a shadow over the vast, desolate desert below as the winds howled through the canyon like wolves on a hunt, echoing off the walls of the canyon as if calling to one another.",
-        "In the darkened alleyways, a group of mysterious figures huddled around a glowing map, plotting their next great adventure in an ancient, forgotten city that had been lost for centuries, its secrets buried beneath layers of time.",
-        "The ancient city was abandoned centuries ago, its towering stone walls now crumbled into ruins, covered by an overgrowth of vines and moss, yet its stories remained hidden deep within the earth, waiting to be uncovered by the bravest of explorers with a thirst for discovery and a will to conquer the unknown.",
-        "A massive storm surged through the open ocean, its monstrous waves crashing against the sides of the ship as the crew scrambled to secure the rigging, knowing that they had only moments before the tempest would swallow them whole, leaving no trace behind in the vast, unforgiving waters of the sea, where no man had ever sailed before.",
-        "The sprawling, futuristic metropolis glittered under the neon lights, its towering skyscrapers reaching into the sky like silver fingers, while the streets below bustled with a frenetic energy, as people from all walks of life hurried through the maze of interconnected alleys, each corner holding a new mystery or adventure to uncover that could change the future forever."
+        "Curiosity led the cartographer beyond the familiar mountain pass.",
+        "Beneath the ice, clear water moved through narrow stone channels.",
+        "The astronomer adjusted the lens and recorded another faint signal.",
+        "An unexpected detour brought the travelers to a quiet observatory.",
+        "Each careful measurement revealed a subtle change in the current.",
+        "Lantern light flickered while the old bridge swayed above the gorge.",
+        "The engineer traced the fault to a loose copper connection.",
+        "Across the valley, distant thunder rolled behind the dark clouds.",
+        "A patient archivist uncovered the letter beneath several dusty ledgers.",
+        "The expedition paused whenever the trail disappeared beneath loose gravel.",
+        "At midnight, the lighthouse beam swept across the restless water.",
+        "A precise sequence of movements unlocked the hidden mechanism.",
+        "The bronze compass pointed steadily toward the northern ridge.",
+        "Although the forecast promised clear skies, mist covered the plateau.",
+        "The violinist repeated the difficult passage until every note settled.",
+        "A narrow doorway opened into a chamber lined with blue tiles.",
+        "The research team compared their observations before drawing a conclusion.",
+        "By dawn, the storm had passed beyond the distant headland.",
+        "Researchers compared the archived measurements against their revised forecast.",
+        "Despite the detour, the caravan reached the observatory before dusk.",
+        "The encrypted message contained coordinates for a remote coastal station.",
+        "Subtle vibrations traveled through the steel frame during testing.",
+        "An intricate mosaic depicted constellations above the ancient harbor.",
+        "Precise timing allowed the team to cross the unstable footbridge.",
+        "The curator cataloged each artifact before the restoration work began.",
+        "Unexpected pressure changes forced the divers to ascend slowly.",
+        "Through the telescope, faint rings surrounded the distant planet.",
+        "A reliable compass mattered when the trail vanished beneath snowfall.",
+        "Engineers reinforced the tunnel where the limestone ceiling had cracked.",
+        "The final experiment confirmed a pattern hidden within the earlier readings."
     ]
+};
+
+const difficultySentenceCounts = { easy: 2, medium: 4, hard: 7 };
+const challengeTargets = {
+    easy: { sentences: 2, seconds: 9 },
+    medium: { sentences: 5, seconds: 20 },
+    hard: { sentences: 7, seconds: 28 }
 };
 
 const punctuationTexts = [
@@ -92,12 +196,67 @@ let startTime;
 let timer;
 let timerInterval;
 let typingStarted = false;
+let previousInputValue = '';
 let practiceText = '';
 let activeDailyChallenge = null;
 let selectedPracticeModes = new Set();
 let activePracticeModes = new Set();
 let timedLimit = 0;
 let timedRemaining = 0;
+let activeTimedLimit = 0;
+let challengeModeEnabled = localStorage.getItem('challengeModeEnabled') === 'true';
+
+const timedModeSelect = document.getElementById('timed-mode');
+const challengeModeToggle = document.getElementById('challenge-mode-toggle');
+const challengeModeHelp = document.getElementById('challenge-mode-help');
+
+function buildDifficultyPrompt(level, useChallengeLength = challengeModeEnabled) {
+    const sentencePool = [...sampleTexts[level]];
+    const sentenceCount = useChallengeLength
+        ? challengeTargets[level].sentences
+        : difficultySentenceCounts[level];
+    const selectedSentences = [];
+
+    for (let index = 0; index < sentenceCount; index++) {
+        const randomIndex = Math.floor(Math.random() * sentencePool.length);
+        selectedSentences.push(sentencePool.splice(randomIndex, 1)[0]);
+    }
+
+    return selectedSentences.join(' ');
+}
+
+function isChallengeActive() {
+    return challengeModeEnabled && Boolean(challengeTargets[difficulty]);
+}
+
+function updateAllowCorrectionsControl() {
+    const backspaceToggle = document.getElementById('backspace-toggle');
+    if (!backspaceToggle) return;
+
+    const settingDescription = backspaceToggle.closest('.setting-row').querySelector('.setting-copy span');
+    backspaceToggle.disabled = isChallengeActive();
+    settingDescription.textContent = isChallengeActive()
+        ? 'Locked during Challenge mode; your saved preference will be restored afterward.'
+        : 'Enable Backspace while taking a test';
+}
+
+function updateChallengeModeControls() {
+    const challengeTarget = challengeTargets[difficulty];
+    const challengeIsActive = isChallengeActive();
+
+    challengeModeToggle.checked = challengeModeEnabled;
+    timedModeSelect.disabled = challengeIsActive;
+
+    if (challengeIsActive) {
+        challengeModeHelp.textContent = `${difficulty[0].toUpperCase()}${difficulty.slice(1)} challenge: ${challengeTarget.sentences} sentences in ${challengeTarget.seconds} seconds. The selected timed-test setting is restored when challenge mode is off.`;
+    } else if (challengeModeEnabled) {
+        challengeModeHelp.textContent = 'Challenge mode applies to Easy, Medium, and Hard. This practice uses the selected timed-test setting.';
+    } else {
+        challengeModeHelp.textContent = 'Standard: Easy 2, Medium 4, Hard 7 sentences. Challenge: Easy 2 / 9 sec, Medium 5 / 20 sec, Hard 7 / 28 sec.';
+    }
+
+    updateAllowCorrectionsControl();
+}
 
 let personalBests = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
 
@@ -136,10 +295,16 @@ const achievements = {
             }
         }
     ],
+    challengeMode: [
+        { id: 'challenge_easy_clear', name: 'Easy Countdown', description: 'Clear an Easy challenge before time runs out', icon: '⏱️', requirement: modes => modes.includes('easy') },
+        { id: 'challenge_medium_clear', name: 'Steady Under Pressure', description: 'Clear a Medium challenge before time runs out', icon: '🎯', requirement: modes => modes.includes('medium') },
+        { id: 'challenge_hard_clear', name: 'Against the Clock', description: 'Clear a Hard challenge before time runs out', icon: '🔥', requirement: modes => modes.includes('hard') },
+        { id: 'challenge_all_difficulties', name: 'Clockwork Champion', description: 'Clear Challenge mode on Easy, Medium, and Hard', icon: '🏆', requirement: modes => ['easy', 'medium', 'hard'].every(mode => modes.includes(mode)) }
+    ],
     difficulty: [
-        { id: 'master_easy', name: 'Easy Master', description: 'Get 50+ WPM on all easy texts', icon: '🎓', completed: false },
-        { id: 'master_medium', name: 'Medium Master', description: 'Get 45+ WPM on all medium texts', icon: '🏆', completed: false },
-        { id: 'master_hard', name: 'Hard Master', description: 'Get 40+ WPM on all hard texts', icon: '👑', completed: false }
+        { id: 'master_easy', name: 'Easy Master', description: 'Complete an Easy test with 50+ WPM', icon: '🎓', difficulty: 'easy', minimumWpm: 50 },
+        { id: 'master_medium', name: 'Medium Master', description: 'Complete a Medium test with 45+ WPM', icon: '🏆', difficulty: 'medium', minimumWpm: 45 },
+        { id: 'master_hard', name: 'Hard Master', description: 'Complete a Hard test with 40+ WPM', icon: '👑', difficulty: 'hard', minimumWpm: 40 }
     ],
     elite: [
         { id: 'elite_speed_120', name: 'Velocity Crown', description: 'Reach 120 WPM in a completed test', icon: '💎', tier: 'elite', requirement: wpm => wpm >= 120 },
@@ -179,6 +344,7 @@ let userAchievements = JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) || '{"u
 if (!Array.isArray(userAchievements.unlocked)) userAchievements.unlocked = [];
 if (!userAchievements.difficultyByAchievement) userAchievements.difficultyByAchievement = {};
 if (!Array.isArray(userAchievements.earnedTitles)) userAchievements.earnedTitles = [];
+if (!Array.isArray(userAchievements.challengeModesCompleted)) userAchievements.challengeModesCompleted = [];
 userAchievements.earnedTitles = userAchievements.earnedTitles.filter(id => id !== 'achievement_keeper');
 userAchievements.unlocked.forEach(id => {
     if (!userAchievements.difficultyByAchievement[id]) {
@@ -196,7 +362,7 @@ const currentWpm = document.getElementById('current-wpm');
 const currentAccuracy = document.getElementById('current-accuracy');
 
 // Add after other constants
-function checkAchievements(wpm, accuracy, timeSpent) {
+function checkAchievements(wpm, accuracy, timeSpent, completedPrompt) {
     const newAchievements = [];
     accuracy = parseFloat(accuracy); // Convert accuracy to number to ensure proper comparison
     const unlockAchievement = achievement => {
@@ -237,6 +403,20 @@ function checkAchievements(wpm, accuracy, timeSpent) {
         if (!userAchievements.unlocked.includes(achievement.id) && 
             streakData.count >= achievement.count && 
             wpm >= achievement.wpmThreshold) {
+            unlockAchievement(achievement);
+        }
+    });
+
+    achievements.challengeMode.forEach(achievement => {
+        if (!userAchievements.unlocked.includes(achievement.id) &&
+            achievement.requirement(userAchievements.challengeModesCompleted)) {
+            unlockAchievement(achievement);
+        }
+    });
+
+    achievements.difficulty.forEach(achievement => {
+        if (completedPrompt && !userAchievements.unlocked.includes(achievement.id) &&
+            difficulty === achievement.difficulty && wpm >= achievement.minimumWpm) {
             unlockAchievement(achievement);
         }
     });
@@ -338,7 +518,7 @@ function getTitleRequirementProgress(title) {
 
     const eligibleAchievements = title.minElite
         ? achievements.elite
-        : [...achievements.speedDemons, ...achievements.accuracy, ...achievements.consistency, ...achievements.challenges, ...achievements.elite];
+        : [...achievements.speedDemons, ...achievements.accuracy, ...achievements.consistency, ...achievements.challenges, ...achievements.challengeMode, ...achievements.difficulty, ...achievements.elite];
     const earnedAchievements = eligibleAchievements.filter(achievement => {
         if (!earnedIds.has(achievement.id)) return false;
         if (title.minElite) return true;
@@ -434,10 +614,8 @@ function showAchievementNotifications(newAchievements) {
             `;
             document.body.appendChild(notification);
 
-            // Play achievement sound if enabled
             if (soundEnabled) {
-                const achievementSound = new Audio('https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3');
-                achievementSound.play();
+                playTone(880, 0.2);
             }
 
             gsap.fromTo(notification, 
@@ -481,6 +659,20 @@ menuButton.addEventListener('click', () => {
     menuContent.classList.toggle('hidden');
 });
 
+const menuContainer = document.getElementById('menu-container');
+
+document.addEventListener('click', (event) => {
+    if (!menuContainer.contains(event.target)) {
+        menuContent.classList.add('hidden');
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        menuContent.classList.add('hidden');
+    }
+});
+
 easyMode.addEventListener('click', () => {
     setDifficulty('easy');
     startTest();
@@ -496,10 +688,21 @@ hardMode.addEventListener('click', () => {
     startTest();
 });
 
-document.getElementById('timed-mode').addEventListener('change', (e) => {
+timedModeSelect.addEventListener('change', (e) => {
     timedLimit = Number(e.target.value);
-    timedRemaining = timedLimit;
     localStorage.setItem('timedLimit', String(timedLimit));
+    if (!challengeModeEnabled || !challengeTargets[difficulty]) startTest();
+});
+
+challengeModeToggle.addEventListener('change', (e) => {
+    challengeModeEnabled = e.target.checked;
+    localStorage.setItem('challengeModeEnabled', String(challengeModeEnabled));
+    updateChallengeModeControls();
+
+    if (challengeTargets[difficulty]) {
+        practiceText = buildDifficultyPrompt(difficulty);
+        renderWordHighlighting('');
+    }
     startTest();
 });
 
@@ -509,10 +712,10 @@ function setDifficulty(level) {
     selectedPracticeModes.clear();
     dailyChallengeBanner.classList.add('hidden');
     difficulty = level;
-    const randomText = sampleTexts[difficulty][Math.floor(Math.random() * sampleTexts[difficulty].length)];
-    practiceText = randomText;
+    practiceText = buildDifficultyPrompt(difficulty);
     renderWordHighlighting('');
     updatePracticeModeSelection();
+    updateChallengeModeControls();
 }
 
 function getDailyChallenge() {
@@ -582,6 +785,7 @@ function startSelectedPractice() {
     activeDailyChallenge = prompt.dailyChallenge;
     difficulty = modes.length === 1 ? modes[0] : `practice-${modes.join('-')}`;
     updateDailyChallengeBanner();
+    updateChallengeModeControls();
     renderWordHighlighting('');
     menuContent.classList.add('hidden');
     settingsPanel.classList.add('hidden');
@@ -601,6 +805,7 @@ function setCustomPractice(text) {
     practiceText = cleaned;
     renderWordHighlighting('');
     updatePracticeModeSelection();
+    updateChallengeModeControls();
     menuContent.classList.add('hidden');
     startTest();
 }
@@ -612,8 +817,12 @@ function startTest() {
     clearInterval(timer);
     clearInterval(timerInterval);
     typingStarted = false;
-    timedRemaining = timedLimit;
-    timeDisplay.textContent = timedLimit ? formatCountdown(timedRemaining) : "00:00";
+    previousInputValue = '';
+    activeTimedLimit = challengeModeEnabled && challengeTargets[difficulty]
+        ? challengeTargets[difficulty].seconds
+        : timedLimit;
+    timedRemaining = activeTimedLimit;
+    timeDisplay.textContent = activeTimedLimit ? formatCountdown(timedRemaining) : "00:00";
     updateProgressBar(0);
     dailyChallengeResult.textContent = '';
     dailyChallengeResult.classList.add('hidden');
@@ -631,7 +840,7 @@ function startTimer() {
             seconds = 0;
             minutes++;
         }
-        if (timedLimit) {
+        if (activeTimedLimit) {
             timedRemaining = Math.max(0, timedRemaining - 1);
             timeDisplay.textContent = formatCountdown(timedRemaining);
             if (timedRemaining === 0) endTest();
@@ -668,7 +877,7 @@ function updateRealTimeStats() {
     updateWPM();
 }
 
-function endTest() {
+function endTest(reason = '') {
     if (userInput.disabled || !typingStarted) return;
     clearInterval(timer);
     clearInterval(timerInterval);
@@ -679,7 +888,9 @@ function endTest() {
     const timeSpent = (new Date() - startTime) / 1000;
     const characterCount = userInput.value.length;
     const completedPrompt = userInput.value.length >= practiceText.length;
+    const challengeTarget = isChallengeActive() ? challengeTargets[difficulty] : null;
     let dailyChallengePassed = false;
+    let challengePassed = false;
 
     if (activeDailyChallenge) {
         dailyChallengePassed = completedPrompt && (activeDailyChallenge.type === 'speed'
@@ -693,6 +904,18 @@ function endTest() {
             : `Daily challenge not completed. ${completedPrompt ? 'Try again to reach the target.' : 'Finish the full prompt to qualify.'}`;
         dailyChallengeResult.classList.remove('hidden', 'passed', 'failed');
         dailyChallengeResult.classList.add(dailyChallengePassed ? 'passed' : 'failed');
+    } else if (challengeTarget) {
+        challengePassed = reason !== 'mistake' && completedPrompt && timeSpent <= challengeTarget.seconds;
+        dailyChallengeResult.textContent = reason === 'mistake'
+            ? 'Challenge failed. One incorrect character ends the match.'
+            : challengePassed
+                ? `Challenge complete! You finished ${challengeTarget.sentences} sentences in ${timeSpent.toFixed(1)} seconds.`
+                : `Challenge not completed. Finish all ${challengeTarget.sentences} sentences within ${challengeTarget.seconds} seconds.`;
+        dailyChallengeResult.classList.remove('hidden', 'passed', 'failed');
+        dailyChallengeResult.classList.add(challengePassed ? 'passed' : 'failed');
+        if (challengePassed && !userAchievements.challengeModesCompleted.includes(difficulty)) {
+            userAchievements.challengeModesCompleted.push(difficulty);
+        }
     } else {
         dailyChallengeResult.classList.add('hidden');
     }
@@ -708,7 +931,7 @@ function endTest() {
     updateStats(wpm, accuracy, timeSpent);
     
     // Check and display achievements
-    const newAchievements = checkAchievements(wpm, accuracy, timeSpent);
+    const newAchievements = checkAchievements(wpm, accuracy, timeSpent, completedPrompt);
     displayResultsAchievements(newAchievements);
     
     gsap.to(resultsContainer, { 
@@ -771,13 +994,10 @@ function showMisspelledWords() {
 }
 
 function updateProgressBar(progress) {
-    progressBar.style.width = `${progress}%`;
-
-    if (progress >= 50) {
-        milestone50.classList.remove('hidden');
-    } else {
-        milestone50.classList.add('hidden');
-    }
+    const percentage = Math.min(100, Math.max(0, Math.round(progress)));
+    progressBar.style.width = `${percentage}%`;
+    milestone50.textContent = `${percentage}% completed`;
+    milestone50.classList.remove('hidden');
 }
 
 function renderWordHighlighting(typedValue) {
@@ -822,6 +1042,12 @@ function getWeakKeys() {
         .map(([key]) => key);
 }
 
+function shakeForMistypedCharacter() {
+    document.body.classList.remove('screen-shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('screen-shake');
+}
+
 // Modify userInput event listener
 userInput.addEventListener('input', (e) => {
     if (!typingStarted) {
@@ -840,30 +1066,66 @@ userInput.addEventListener('input', (e) => {
     const progress = (typedLength / totalLength) * 100;
     updateProgressBar(progress);
 
-    if (userInput.value.length >= practiceText.length) {
-        endTest();
+    const isTextInsertion = e.inputType?.startsWith('insert');
+    const challengeMistake = isChallengeActive() && isTextInsertion &&
+        userInput.value !== practiceText.slice(0, userInput.value.length);
+
+    if (typingFeedbackEnabled && isTextInsertion &&
+        userInput.value.length > previousInputValue.length) {
+        let changedStart = 0;
+        while (
+            changedStart < previousInputValue.length &&
+            previousInputValue[changedStart] === userInput.value[changedStart]
+        ) {
+            changedStart++;
+        }
+
+        let oldSuffix = previousInputValue.length - 1;
+        let newSuffix = userInput.value.length - 1;
+        while (
+            oldSuffix >= changedStart &&
+            newSuffix >= changedStart &&
+            previousInputValue[oldSuffix] === userInput.value[newSuffix]
+        ) {
+            oldSuffix--;
+            newSuffix--;
+        }
+
+        const insertedText = userInput.value.slice(changedStart, newSuffix + 1);
+        const hasMistypedCharacter = [...insertedText].some((character, index) =>
+            character !== practiceText[changedStart + index]
+        );
+        if (hasMistypedCharacter) shakeForMistypedCharacter();
     }
+    previousInputValue = userInput.value;
 
     if (soundEnabled) {
         const isCorrect = e.target.value[e.target.value.length - 1] === 
             textToType.textContent[e.target.value.length - 1];
         if (e.inputType === 'insertText') {
             if (isCorrect) {
-                keySound.currentTime = 0;
-                keySound.play();
+                playTone(620, 0.045);
             } else {
-                errorSound.currentTime = 0;
-                errorSound.play();
+                playTone(220, 0.12, 'triangle');
             }
         }
     }
 
     validateInput(userInput.value, textToType.textContent);
+
+    if (challengeMistake) {
+        endTest('mistake');
+        return;
+    }
+
+    if (userInput.value.length >= practiceText.length) {
+        endTest();
+    }
 });
 
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Backspace' && document.activeElement === userInput &&
-        localStorage.getItem('allowBackspace') === 'false') {
+        (isChallengeActive() || localStorage.getItem('allowBackspace') === 'false')) {
         e.preventDefault();
     }
 
@@ -876,14 +1138,17 @@ document.addEventListener('keydown', (e) => {
             updateDailyGoalDisplay();
         }
     }
-    const key = document.createElement('div');
-    key.textContent = e.key.toUpperCase();
-    key.className = 'key-press';
-    key.style.left = `${e.clientX}px`;
-    key.style.top = `${e.clientY}px`;
-    document.body.appendChild(key);
+    if (keyPressMarkerEnabled && e.key.length === 1 && document.activeElement === userInput) {
+        const key = document.createElement('div');
+        const inputBounds = userInput.getBoundingClientRect();
+        key.textContent = e.key.toUpperCase();
+        key.className = 'key-press';
+        key.style.left = `${inputBounds.left + inputBounds.width / 2 - 20}px`;
+        key.style.top = `${inputBounds.top - 42}px`;
+        document.body.appendChild(key);
 
-    gsap.to(key, { duration: 1, y: -100, opacity: 0, onComplete: () => key.remove() });
+        gsap.to(key, { duration: 1, y: -70, opacity: 0, onComplete: () => key.remove() });
+    }
 
 });
 
@@ -917,9 +1182,8 @@ function moveToNextSentence() {
     } else if (difficulty === 'custom') {
         return;
     } else {
-        const texts = sampleTexts[difficulty];
-        if (!texts) return;
-        practiceText = texts[Math.floor(Math.random() * texts.length)];
+        if (!sampleTexts[difficulty]) return;
+        practiceText = buildDifficultyPrompt(difficulty);
     }
     renderWordHighlighting('');
 }
@@ -956,9 +1220,8 @@ function showPersonalBestAlert() {
 
 document.addEventListener('DOMContentLoaded', () => {
     timedLimit = Number(localStorage.getItem('timedLimit') || 0);
-    const timedSelect = document.getElementById('timed-mode');
-    if (timedSelect) {
-        timedSelect.value = String(timedLimit);
+    if (timedModeSelect) {
+        timedModeSelect.value = String(timedLimit);
     }
 
     setDifficulty('easy');  // Set default difficulty to easy
@@ -968,8 +1231,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const soundToggle = document.getElementById('sound-toggle');
     soundToggle.checked = soundEnabled;
     soundToggle.addEventListener('change', (e) => {
-        soundEnabled = e.target.checked;
-        localStorage.setItem('soundEnabled', soundEnabled);
+        setSoundEnabled(e.target.checked);
     });
 
     // Initialize personal bests display
@@ -1183,6 +1445,7 @@ function updateAchievementsPanel() {
         ...achievements.accuracy,
         ...achievements.consistency,
         ...achievements.challenges,
+        ...achievements.challengeMode,
         ...achievements.difficulty
     ];
     const renderAchievement = achievement => `
@@ -1294,9 +1557,15 @@ settingsPanel.id = 'settings-panel';
 settingsPanel.className = 'feature-panel hidden';
 document.body.appendChild(settingsPanel);
 
+const shortcutsPanel = document.createElement('div');
+shortcutsPanel.id = 'shortcuts-panel';
+shortcutsPanel.className = 'feature-panel hidden';
+document.body.appendChild(shortcutsPanel);
+
 function closeFeaturePanels() {
     progressPanel.classList.add('hidden');
     settingsPanel.classList.add('hidden');
+    shortcutsPanel.classList.add('hidden');
 }
 
 function createKeyboardHeatmap() {
@@ -1369,11 +1638,14 @@ function openSettingsPanel() {
     const liveStats = localStorage.getItem('liveStats') !== 'false';
     const wordHighlighting = localStorage.getItem('wordHighlighting') === 'true';
     const allowBackspace = localStorage.getItem('allowBackspace') !== 'false';
+    const challengeModeActive = isChallengeActive();
+    const typingFeedback = localStorage.getItem('wordErrorShake') === 'true';
+    const keyPressMarker = localStorage.getItem('keyPressMarker') === 'true';
 
     settingsPanel.innerHTML = `
         <div class="feature-panel-header">
             <div>
-                <h2><i class="fas fa-sliders-h mr-2 text-purple-400"></i>Typing Settings</h2>
+                <h2><i class="fas fa-sliders-h mr-2 text-purple-400"></i>Settings</h2>
                 <p class="text-sm text-gray-400">Make your practice space your own</p>
             </div>
             <button class="feature-close" aria-label="Close settings">×</button>
@@ -1409,9 +1681,9 @@ function openSettingsPanel() {
         <div class="setting-row">
             <div class="setting-copy"><strong>Interface accent</strong><span>Set the color of progress and highlights</span></div>
             <div class="accent-picker" role="radiogroup" aria-label="Interface accent">
-                <button class="accent-swatch ${accent === 'blue' ? 'active' : ''}" data-accent="blue" aria-label="Blue"></button>
-                <button class="accent-swatch ${accent === 'violet' ? 'active' : ''}" data-accent="violet" aria-label="Violet"></button>
-                <button class="accent-swatch ${accent === 'emerald' ? 'active' : ''}" data-accent="emerald" aria-label="Emerald"></button>
+                <button class="accent-swatch ${accent === 'blue' ? 'active' : ''}" data-accent="blue" aria-label="Clay"></button>
+                <button class="accent-swatch ${accent === 'violet' ? 'active' : ''}" data-accent="violet" aria-label="Sand"></button>
+                <button class="accent-swatch ${accent === 'emerald' ? 'active' : ''}" data-accent="emerald" aria-label="Sage"></button>
             </div>
         </div>
         <div class="setting-row">
@@ -1423,8 +1695,16 @@ function openSettingsPanel() {
             <button class="toggle-control ${wordHighlighting ? 'active' : ''}" id="word-highlight-toggle" role="switch" aria-checked="${wordHighlighting}"></button>
         </div>
         <div class="setting-row">
-            <div class="setting-copy"><strong>Allow corrections</strong><span>Enable Backspace while taking a test</span></div>
-            <button class="toggle-control ${allowBackspace ? 'active' : ''}" id="backspace-toggle" role="switch" aria-checked="${allowBackspace}"></button>
+            <div class="setting-copy"><strong>Allow corrections</strong><span>${challengeModeActive ? 'Locked during Challenge mode; your saved preference will be restored afterward.' : 'Enable Backspace while taking a test'}</span></div>
+            <button class="toggle-control ${allowBackspace ? 'active' : ''}" id="backspace-toggle" role="switch" aria-checked="${allowBackspace}" ${challengeModeActive ? 'disabled' : ''}></button>
+        </div>
+        <div class="setting-row">
+            <div class="setting-copy"><strong>Typing feedback</strong><span>Add subtle motion when a character is mistyped</span></div>
+            <button class="toggle-control ${typingFeedback ? 'active' : ''}" id="typing-feedback-toggle" role="switch" aria-checked="${typingFeedback}"></button>
+        </div>
+        <div class="setting-row">
+            <div class="setting-copy"><strong>Pressed-key marker</strong><span>Show a yellow key marker while typing</span></div>
+            <button class="toggle-control ${keyPressMarker ? 'active' : ''}" id="key-press-marker-toggle" role="switch" aria-checked="${keyPressMarker}"></button>
         </div>
         <div class="custom-practice-setting">
             <label class="block font-bold mb-2" for="custom-practice-text">Custom practice</label>
@@ -1494,10 +1774,27 @@ function openSettingsPanel() {
 
     const backspaceToggle = settingsPanel.querySelector('#backspace-toggle');
     backspaceToggle.addEventListener('click', () => {
+        if (isChallengeActive()) return;
         const enabled = !backspaceToggle.classList.contains('active');
         backspaceToggle.classList.toggle('active', enabled);
         backspaceToggle.setAttribute('aria-checked', String(enabled));
         localStorage.setItem('allowBackspace', String(enabled));
+    });
+
+    const typingFeedbackToggle = settingsPanel.querySelector('#typing-feedback-toggle');
+    typingFeedbackToggle.addEventListener('click', () => {
+        typingFeedbackEnabled = !typingFeedbackEnabled;
+        typingFeedbackToggle.classList.toggle('active', typingFeedbackEnabled);
+        typingFeedbackToggle.setAttribute('aria-checked', String(typingFeedbackEnabled));
+        localStorage.setItem('wordErrorShake', String(typingFeedbackEnabled));
+    });
+
+    const keyPressMarkerToggle = settingsPanel.querySelector('#key-press-marker-toggle');
+    keyPressMarkerToggle.addEventListener('click', () => {
+        keyPressMarkerEnabled = !keyPressMarkerEnabled;
+        keyPressMarkerToggle.classList.toggle('active', keyPressMarkerEnabled);
+        keyPressMarkerToggle.setAttribute('aria-checked', String(keyPressMarkerEnabled));
+        localStorage.setItem('keyPressMarker', String(keyPressMarkerEnabled));
     });
 
     settingsPanel.querySelector('#use-custom-text').addEventListener('click', () => {
@@ -1511,10 +1808,7 @@ function openSettingsPanel() {
     const zenToggle = settingsPanel.querySelector('#zen-mode-toggle');
     zenToggle.addEventListener('click', () => {
         const enabled = !zenToggle.classList.contains('active');
-        zenToggle.classList.toggle('active', enabled);
-        zenToggle.setAttribute('aria-checked', String(enabled));
-        localStorage.setItem('zenMode', String(enabled));
-        document.body.classList.toggle('zen-mode', enabled);
+        setFocusMode(enabled);
     });
 
     settingsPanel.querySelector('#daily-goal-select').addEventListener('change', (e) => {
@@ -1539,8 +1833,125 @@ function applyAccent(accent) {
     localStorage.setItem('typingAccent', accent);
 }
 
+function setFocusMode(enabled) {
+    localStorage.setItem('zenMode', String(enabled));
+    document.body.classList.toggle('zen-mode', enabled);
+    const focusModeToggle = document.getElementById('zen-mode-toggle');
+    if (focusModeToggle) {
+        focusModeToggle.classList.toggle('active', enabled);
+        focusModeToggle.setAttribute('aria-checked', String(enabled));
+    }
+}
+
+function openShortcutsPanel() {
+    closeFeaturePanels();
+    achievementsPanel.classList.add('hidden');
+    titlesPanel.classList.add('hidden');
+    menuContent.classList.add('hidden');
+    shortcutsPanel.innerHTML = `
+        <div class="feature-panel-header">
+            <div>
+                <h2><i class="fas fa-keyboard mr-2"></i>Keyboard Shortcuts</h2>
+                <p class="text-sm text-gray-400">Quick actions for your typing sessions</p>
+            </div>
+            <button class="feature-close" aria-label="Close shortcuts">×</button>
+        </div>
+        <div class="shortcut-list">
+            <div class="shortcut-row">
+                <span class="shortcut-keys"><kbd>Shift</kbd> + <kbd>W</kbd></span>
+                <div><strong>Try again</strong><small>Restart the current test from the results screen.</small></div>
+            </div>
+            <div class="shortcut-row">
+                <span class="shortcut-keys"><kbd>Shift</kbd> + <kbd>E</kbd></span>
+                <div><strong>Next test</strong><small>Start another prompt from the results screen.</small></div>
+            </div>
+            <div class="shortcut-row">
+                <span class="shortcut-keys"><kbd>Shift</kbd> + <kbd>F</kbd></span>
+                <div><strong>Toggle Focus mode</strong><small>Hide or show the header and menus.</small></div>
+            </div>
+            <div class="shortcut-row">
+                <span class="shortcut-keys"><kbd>Shift</kbd> + <kbd>M</kbd></span>
+                <div><strong>Toggle typing sounds</strong><small>Turn sound feedback on or off.</small></div>
+            </div>
+            <div class="shortcut-row">
+                <span class="shortcut-keys"><kbd>Shift</kbd> + <kbd>?</kbd></span>
+                <div><strong>Open shortcuts</strong><small>Show this shortcuts page.</small></div>
+            </div>
+            <div class="shortcut-row">
+                <span class="shortcut-keys"><kbd>Esc</kbd></span>
+                <div><strong>Close panels</strong><small>Dismiss an open panel or the Controls menu.</small></div>
+            </div>
+        </div>
+        <p class="shortcut-note">Focus, sound, and help shortcuts work when no text field is focused. Retry and Next only work after a test ends, with menus and panels closed.</p>
+    `;
+    shortcutsPanel.classList.remove('hidden');
+    leftMenu.classList.add('-translate-x-full');
+    shortcutsPanel.querySelector('.feature-close').addEventListener('click', () => {
+        shortcutsPanel.classList.add('hidden');
+    });
+}
+
 document.getElementById('progress-menu-button').addEventListener('click', openProgressPanel);
 document.getElementById('settings-menu-button').addEventListener('click', openSettingsPanel);
+const shortcutsMenuButton = document.getElementById('shortcuts-menu-button');
+shortcutsMenuButton.addEventListener('click', openShortcutsPanel);
+
+const dismissiblePanels = [progressPanel, achievementsPanel, titlesPanel, settingsPanel, shortcutsPanel];
+const panelMenuButtons = [
+    document.getElementById('progress-menu-button'),
+    achievementsButton,
+    document.getElementById('titles-menu-button'),
+    document.getElementById('settings-menu-button'),
+    shortcutsMenuButton
+];
+
+function closeDismissiblePanels() {
+    dismissiblePanels.forEach(panel => panel.classList.add('hidden'));
+}
+
+document.addEventListener('click', (event) => {
+    const clickedInsidePanel = dismissiblePanels.some(panel => panel.contains(event.target));
+    const clickedPanelButton = panelMenuButtons.some(button => button.contains(event.target));
+    if (!clickedInsidePanel && !clickedPanelButton) {
+        closeDismissiblePanels();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        closeDismissiblePanels();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+
+    const key = event.key.toLowerCase();
+    const target = event.target;
+    if (target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches('input:not(:disabled), textarea, select'))) return;
+
+    if (key === 'f') {
+        event.preventDefault();
+        setFocusMode(!document.body.classList.contains('zen-mode'));
+    } else if (key === 'm') {
+        event.preventDefault();
+        setSoundEnabled(!soundEnabled);
+    } else if (key === '?' || event.code === 'Slash') {
+        event.preventDefault();
+        openShortcutsPanel();
+    } else if ((key === 'w' || key === 'e') && userInput.disabled &&
+        !dismissiblePanels.some(panel => !panel.classList.contains('hidden')) &&
+        leftMenu.classList.contains('-translate-x-full') &&
+        menuContent.classList.contains('hidden')) {
+        event.preventDefault();
+        if (key === 'w') {
+            restartButton.click();
+        } else {
+            nextButton.click();
+        }
+    }
+});
 
 applyAccent(localStorage.getItem('typingAccent') || 'blue');
 document.body.classList.toggle('zen-mode', localStorage.getItem('zenMode') === 'true');
