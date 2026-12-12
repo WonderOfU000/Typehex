@@ -1418,3 +1418,126 @@ body.zen-mode #test-container {
         animation: none;
     }
 }
+
+/* Layout refinements for laptop and phone viewports */
+.container.mx-auto.py-8 {
+    width: 100%;
+    max-width: 70rem;
+    padding-top: clamp(1.25rem, 3vh, 2rem);
+}
+
+header.mb-8 {
+    margin-bottom: clamp(1.5rem, 3vh, 2rem);
+}
+
+header h1 {
+    font-size: clamp(1.75rem, 4vw, 2.25rem);
+    line-height: 1.15;
+}
+
+#menu-container {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 1rem;
+}
+
+#menu-button {
+    min-height: 2.75rem;
+}
+
+#test-container {
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: linear-gradient(145deg, #1b2434, #263752);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.2);
+}
+
+#test-container > .flex {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+#text-to-type {
+    flex: 1 1 30rem;
+    min-width: 0;
+}
+
+#timer {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+input[type="text"].text-black {
+    min-height: 3.25rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.625rem;
+    font-size: 1rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input[type="text"].text-black:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+#real-time-stats {
+    gap: 0.75rem;
+}
+
+.stat-display {
+    min-width: 0;
+    border-radius: 0.75rem;
+}
+
+#results-container .stat-card {
+    min-width: 0;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#results-container .button-container button {
+    min-height: 2.75rem;
+    justify-content: center;
+}
+
+@media (max-width: 640px) {
+    body {
+        padding: 0;
+    }
+
+    .container.mx-auto.py-8 {
+        padding-inline: 1rem;
+    }
+
+    header h1 {
+        font-size: clamp(1.65rem, 7vw, 2rem);
+    }
+
+    #test-container,
+    #results-container {
+        padding: 1rem;
+    }
+
+    #text-to-type {
+        flex-basis: 100%;
+        font-size: 1rem;
+    }
+
+    #real-time-stats {
+        padding: 0.75rem;
+    }
+
+    #real-time-stats .stat-display {
+        padding: 0.75rem;
+    }
+
+    #results-container .button-container {
+        flex-wrap: wrap;
+    }
+
+    #results-container .button-container button {
+        flex: 1 1 10rem;
+        padding-inline: 1rem;
+    }
+}
