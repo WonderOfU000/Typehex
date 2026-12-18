@@ -98,10 +98,15 @@
     <button id="toggle-left-menu" class="fixed left-4 top-4 z-40 p-2 bg-gray-800 rounded-lg hover:bg-gray-700 transition-colors">
         <i class="fas fa-bars"></i>
     </button>
+    <button id="exit-focus-mode" type="button" class="fixed right-4 top-4 z-40" aria-label="Exit focus mode (Escape)">
+        <i class="fas fa-compress-alt" aria-hidden="true"></i>
+        <span>Exit focus</span>
+        <kbd>Esc</kbd>
+    </button>
 
     <div class="container mx-auto px-4 py-8">
         <header class="mb-8 text-center app-header">
-            <div class="header-kicker"><span></span> Daily training</div>
+            <div class="header-kicker" id="daily-training-kicker"><span></span> Daily training</div>
             <h1 class="text-4xl font-bold"><span>Typhex</span></h1>
             <p class="text-lg">Build speed. Sharpen accuracy. Find your rhythm.</p>
         </header>

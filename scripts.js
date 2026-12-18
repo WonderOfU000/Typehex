@@ -171,14 +171,34 @@ const punctuationTexts = [
     `Wait... did you hear that?`,
     `Maya asked, "Are we ready?"`,
     `I can't believe it; we finished first!`,
-    `Pack these items: pens, paper, and a ruler.`
+    `Pack these items: pens, paper, and a ruler.`,
+    `Before you leave, please check the door, lights, and windows.`,
+    `The sign said "Open 9:00-5:00," but the shop was closed.`,
+    `I wanted to call; however, my phone was out of battery.`,
+    `Choose one option (A, B, or C), then press Enter.`,
+    `Is this yours? If not, please return it to Alex.`,
+    `The note read: "Take a breath - then try again."`,
+    `We need apples, bread, tea, and one small cake.`,
+    `Don't rush: slow, steady typing is often more accurate.`,
+    `She said, "I'll be there soon!" and waved goodbye.`,
+    `The path is short - about 2.5 miles - but steep.`
 ];
 
 const numberTexts = [
     `At 8:45, bus 27 carried 14 people past 3rd Street.`,
     `Invoice #5842: 6 notebooks at $3.25 each = $19.50.`,
     `The recipe needs 250 g of flour, 2 eggs, and 180 ml of milk.`,
-    `Room 204 is on floor 3; take elevator 2 after 9:15.`
+    `Room 204 is on floor 3; take elevator 2 after 9:15.`,
+    `The team scored 18 points in round 1 and 24 in round 2.`,
+    `A 15% discount reduced the $80 price by $12.`,
+    `Flight 306 leaves at 14:35 from gate 7.`,
+    `Set the timer for 12 minutes, then rest for 3 minutes.`,
+    `The box holds 48 cups, packed in groups of 6.`,
+    `Please save 2 copies of file 105 before 10:30.`,
+    `The trail is 4.8 km long and climbs 320 m.`,
+    `At 6:20, 9 guests arrived for the 7:00 show.`,
+    `The temperature fell from 21 degrees to 16 degrees overnight.`,
+    `Add 125 ml of water and stir for 30 seconds.`
 ];
 
 const dailyChallenges = [
@@ -188,7 +208,29 @@ const dailyChallenges = [
     { type: 'accuracy', target: 98, prompt: `Precision is the goal today; read each phrase closely and avoid small mistakes.` },
     { type: 'speed', target: 35, prompt: `Stay focused from the first letter to the last, and keep your typing flow moving.` },
     { type: 'accuracy', target: 95, prompt: `Accuracy challenge: match every word exactly, including its punctuation and spacing.` },
-    { type: 'speed', target: 30, prompt: `Find a comfortable rhythm, keep your eyes on the prompt, and let your fingers follow.` }
+    { type: 'speed', target: 30, prompt: `Find a comfortable rhythm, keep your eyes on the prompt, and let your fingers follow.` },
+    { type: 'accuracy', target: 96, prompt: `Type with care, keep a steady pace, and give every character your attention.` },
+    { type: 'speed', target: 28, prompt: `Relax your shoulders, move smoothly, and let a steady rhythm guide your hands.` },
+    { type: 'accuracy', target: 97, prompt: `Take your time with each word; clean, consistent typing is today's goal.` },
+    { type: 'speed', target: 32, prompt: `Keep your fingers light and your focus clear as you move through each sentence.` },
+    { type: 'accuracy', target: 95, prompt: `Read ahead as you type and aim to finish without sacrificing precision.` },
+    { type: 'speed', target: 35, prompt: `Build momentum one word at a time and keep your typing relaxed.` },
+    { type: 'accuracy', target: 98, prompt: `Make every keystroke count by staying calm and carefully matching the text.` }
+];
+
+const weakKeyTexts = [
+    `Practice each letter with a light touch and a steady rhythm.`,
+    `The quick explorer packed a jacket before the brisk journey.`,
+    `Bright green leaves drifted quietly across the wooden bridge.`,
+    `A clever fox jumped over the lazy dog near the river.`,
+    `Keep your fingers relaxed while you quickly type each phrase.`,
+    `Five brave hikers crossed the rocky ridge before dusk.`,
+    `The small squirrel gathered fresh nuts beneath the tall trees.`,
+    `Every good practice session builds stronger typing habits.`,
+    `A quiet breeze moved the yellow flowers beside the fence.`,
+    `Jordan quickly fixed the broken zipper on a green jacket.`,
+    `Warm sunlight filled the empty room through the open window.`,
+    `The curious child asked why the bright stars flickered.`
 ];
 
 let difficulty = 'easy';  // Set default difficulty to easy
@@ -280,6 +322,11 @@ const achievements = {
         { id: 'streak_3', name: 'Hat Trick', description: 'Complete 3 tests in a row with 40+ WPM', icon: '🎩', count: 3, wpmThreshold: 40 },
         { id: 'streak_5', name: 'Consistency King', description: 'Complete 5 tests in a row with 50+ WPM', icon: '👑', count: 5, wpmThreshold: 50 }
     ],
+    dailyTraining: [
+        { id: 'daily_training_50', name: 'Dedicated Daily', description: 'Complete Daily Training for 50 consecutive days', icon: '🌿', tier: 'rare', requirement: streak => streak >= 50 },
+        { id: 'daily_training_100', name: 'Unbroken Rhythm', description: 'Complete Daily Training for 100 consecutive days', icon: '🪵', tier: 'rare', requirement: streak => streak >= 100 },
+        { id: 'daily_training_150', name: 'Legendary Discipline', description: 'Complete Daily Training for 150 consecutive days', icon: '🏆', tier: 'legendary', requirement: streak => streak >= 150 }
+    ],
     challenges: [
         { id: 'marathon_typer', name: 'Marathon Typer', description: 'Type for over 60 minutes total', icon: '🏃‍♂️', requirement: time => time >= 3600 },
         { id: 'night_owl', name: 'Night Owl', description: 'Complete a test between midnight and 4 AM', icon: '🦉', 
@@ -337,7 +384,10 @@ const TITLE_COLLECTION = [
     { id: 'limit_breaker', rank: 16, name: 'Limit Breaker', icon: '💠', difficulty: 'Elite', style: 'elite', description: 'Earn 1 Elite achievement.', minElite: 1 },
     { id: 'apex_typist', rank: 17, name: 'Apex Typist', icon: '🦅', difficulty: 'Elite', style: 'elite', description: 'Earn 2 Elite achievements.', minElite: 2 },
     { id: 'velocity_monarch', rank: 18, name: 'Velocity Monarch', icon: '⚡', difficulty: 'Elite', style: 'elite', description: 'Earn 4 Elite achievements.', minElite: 4 },
-    { id: 'transcendent_keymaster', rank: 19, name: 'Transcendent Keymaster', icon: '👑', difficulty: 'Elite', style: 'elite', description: 'Earn 6 Elite achievements.', minElite: 6 }
+    { id: 'transcendent_keymaster', rank: 19, name: 'Transcendent Keymaster', icon: '👑', difficulty: 'Elite', style: 'elite', description: 'Earn 6 Elite achievements.', minElite: 6 },
+    { id: 'daily_guardian', rank: 20, name: 'Daily Guardian', icon: '🌿', difficulty: 'Rare', style: 'rare', description: 'Complete Daily Training for 50 consecutive days.', minDailyStreak: 50 },
+    { id: 'rhythm_keeper', rank: 21, name: 'Rhythm Keeper', icon: '🪵', difficulty: 'Rare', style: 'rare', description: 'Complete Daily Training for 100 consecutive days.', minDailyStreak: 100 },
+    { id: 'legend_of_consistency', rank: 22, name: 'Legend of Consistency', icon: '🏆', difficulty: 'Legendary', style: 'legendary', description: 'Complete Daily Training for 150 consecutive days.', minDailyStreak: 150 }
 ];
 
 let userAchievements = JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) || '{"unlocked": [], "streakData": {"count": 0, "lastWpm": 0}}');
@@ -467,7 +517,8 @@ function syncTypingTitles(showPromotion) {
     const eliteCount = achievements.elite.filter(achievement => unlockedIds.has(achievement.id)).length;
     const eligibleTitles = TITLE_COLLECTION.filter(title => title.always ||
         (title.difficultyKey && difficultyCounts[title.difficultyKey] >= title.minDifficulty) ||
-        (title.minElite && eliteCount >= title.minElite));
+        (title.minElite && eliteCount >= title.minElite) ||
+        (title.minDailyStreak && (userStats.dailyTrainingStreak || 0) >= title.minDailyStreak));
     const previouslyEarned = new Set(userAchievements.earnedTitles);
 
     eligibleTitles.forEach(title => {
@@ -514,6 +565,18 @@ function getTitleRequirementProgress(title) {
     const earnedIds = new Set(userAchievements.unlocked);
     if (title.always) {
         return { progress: 1, target: 1, requirement: 'Starting title, unlocked automatically.', achievements: [] };
+    }
+    if (title.minDailyStreak) {
+        const streak = userStats.dailyTrainingStreak || 0;
+        const earnedAchievements = achievements.dailyTraining.filter(achievement =>
+            earnedIds.has(achievement.id) && achievement.requirement(streak));
+        return {
+            progress: streak,
+            target: title.minDailyStreak,
+            requirement: `Complete ${title.minDailyStreak} consecutive days of Daily Training.`,
+            achievements: earnedAchievements,
+            eligibleAchievements: achievements.dailyTraining
+        };
     }
 
     const eligibleAchievements = title.minElite
@@ -724,9 +787,43 @@ function getDailyChallenge() {
     return { ...dailyChallenges[dayIndex % dailyChallenges.length], date: today };
 }
 
+function markDailyTrainingComplete() {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!userStats.dailyTrainingStreak) userStats.dailyTrainingStreak = 0;
+    if (userStats.lastDailyTrainingDate === today) return;
+
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = yesterday.toISOString().slice(0, 10);
+
+    userStats.dailyTrainingStreak = userStats.lastDailyTrainingDate === yesterdayKey
+        ? userStats.dailyTrainingStreak + 1
+        : 1;
+    userStats.lastDailyTrainingDate = today;
+
+    const newAchievements = [];
+    achievements.dailyTraining.forEach(achievement => {
+        if (!userAchievements.unlocked.includes(achievement.id) &&
+            achievement.requirement(userStats.dailyTrainingStreak)) {
+            userAchievements.unlocked.push(achievement.id);
+            userAchievements.difficultyByAchievement[achievement.id] = 'daily_training';
+            newAchievements.push(achievement);
+        }
+    });
+
+    localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
+    syncTypingTitles(true);
+    localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(userAchievements));
+    updateDailyGoalDisplay();
+
+    if (newAchievements.length > 0) {
+        showAchievementNotifications(newAchievements);
+    }
+}
+
 function getWeakKeyPracticeText() {
     const weakKeys = getWeakKeys();
-    const source = Object.values(sampleTexts).flat();
+    const source = [...Object.values(sampleTexts).flat(), ...weakKeyTexts];
     const ranked = source
         .filter(text => weakKeys.length === 0 || weakKeys.some(key => text.toLowerCase().includes(key)))
         .sort((a, b) => {
@@ -898,6 +995,7 @@ function endTest(reason = '') {
             : parseFloat(accuracy) >= activeDailyChallenge.target);
         if (dailyChallengePassed) {
             userStats.dailyChallengeDate = activeDailyChallenge.date;
+            markDailyTrainingComplete();
         }
         dailyChallengeResult.textContent = dailyChallengePassed
             ? `Daily challenge complete! You reached ${activeDailyChallenge.type === 'speed' ? `${wpm.toFixed(1)} WPM` : `${accuracy}% accuracy`}.`
@@ -1281,8 +1379,13 @@ let userStats = JSON.parse(localStorage.getItem(STATS_KEY) || JSON.stringify({
     lastPracticeDate: '',
     dailyDate: '',
     dailyTests: 0,
+    dailyTrainingStreak: 0,
+    lastDailyTrainingDate: '',
     history: []
 }));
+
+if (!Number.isFinite(userStats.dailyTrainingStreak)) userStats.dailyTrainingStreak = 0;
+if (typeof userStats.lastDailyTrainingDate !== 'string') userStats.lastDailyTrainingDate = '';
 
 toggleLeftMenu.addEventListener('click', () => {
     leftMenu.classList.toggle('-translate-x-full');
@@ -1355,6 +1458,9 @@ function updateStats(wpm, accuracy, timeSpent) {
         userStats.dailyTests = 0;
     }
     userStats.dailyTests = (userStats.dailyTests || 0) + 1;
+    if (userStats.dailyTests >= (userStats.dailyGoal || 5)) {
+        markDailyTrainingComplete();
+    }
     userStats.lastPracticeDate = today;
     
     // Update accuracy tracking
@@ -1402,10 +1508,15 @@ function updateDailyGoalDisplay() {
     }
     const target = userStats.dailyGoal || 5;
     const count = userStats.dailyTests || 0;
+    const dailyTrainingKicker = document.getElementById('daily-training-kicker');
+    const dailyTrainingCompleted = count >= target || userStats.dailyChallengeDate === today;
     const streak = document.getElementById('daily-streak');
     const goalCount = document.getElementById('daily-goal-count');
     const goalTarget = document.getElementById('daily-goal-target');
     const goalProgress = document.getElementById('daily-goal-progress');
+    if (dailyTrainingKicker) {
+        dailyTrainingKicker.classList.toggle('completed', dailyTrainingCompleted);
+    }
     if (streak) streak.textContent = `${userStats.streak || 0} day${(userStats.streak || 0) === 1 ? '' : 's'}`;
     if (goalCount) goalCount.textContent = count;
     if (goalTarget) goalTarget.textContent = target;
@@ -1444,6 +1555,7 @@ function updateAchievementsPanel() {
         ...achievements.speedDemons,
         ...achievements.accuracy,
         ...achievements.consistency,
+        ...achievements.dailyTraining,
         ...achievements.challenges,
         ...achievements.challengeMode,
         ...achievements.difficulty
@@ -1454,6 +1566,8 @@ function updateAchievementsPanel() {
             <div class="achievement-icon">${achievement.icon}</div>
             <div class="achievement-details">
                 ${achievement.tier === 'elite' ? '<span class="achievement-tier">ELITE CHALLENGE</span>' : ''}
+                ${achievement.tier === 'rare' ? '<span class="achievement-tier daily-achievement-tier rare">RARE</span>' : ''}
+                ${achievement.tier === 'legendary' ? '<span class="achievement-tier daily-achievement-tier legendary">LEGENDARY</span>' : ''}
                 <div class="achievement-name">${achievement.name}</div>
                 <div class="achievement-description">${achievement.description}</div>
             </div>
@@ -1583,21 +1697,74 @@ function createKeyboardHeatmap() {
     `).join('');
 }
 
+function createProgressChart(history) {
+    const entries = history.slice(-10).map(entry => ({
+        wpm: Math.max(0, entry.wpm),
+        accuracy: Math.min(100, Math.max(0, entry.accuracy))
+    }));
+
+    if (!entries.length) {
+        return '<p class="text-gray-400 progress-chart-empty">Complete a test to begin your journey.</p>';
+    }
+
+    const width = 600;
+    const height = 220;
+    const left = 44;
+    const right = 556;
+    const top = 16;
+    const bottom = 174;
+    const plotHeight = bottom - top;
+    const maxWpm = Math.max(50, Math.ceil(Math.max(...entries.map(entry => entry.wpm)) / 50) * 50);
+    const x = index => entries.length === 1
+        ? (left + right) / 2
+        : left + index / (entries.length - 1) * (right - left);
+    const y = value => bottom - value / 100 * plotHeight;
+    const wpmPoints = entries.map((entry, index) => `${x(index)},${y(entry.wpm / maxWpm * 100)}`).join(' ');
+    const accuracyPoints = entries.map((entry, index) => `${x(index)},${y(entry.accuracy)}`).join(' ');
+    const grid = [0, 25, 50, 75, 100].map(value => `
+        <g>
+            <line x1="${left}" y1="${y(value)}" x2="${right}" y2="${y(value)}" class="progress-chart-gridline" />
+            <text x="${left - 8}" y="${y(value) + 4}" text-anchor="end" class="progress-chart-axis-label">${Math.round(maxWpm * value / 100)}</text>
+            <text x="${right + 8}" y="${y(value) + 4}" class="progress-chart-axis-label">${value}%</text>
+        </g>
+    `).join('');
+    const points = entries.map((entry, index) => `
+        <g>
+            <circle cx="${x(index)}" cy="${y(entry.wpm / maxWpm * 100)}" r="4" class="progress-chart-point speed">
+                <title>Test ${index + 1}: ${entry.wpm} WPM</title>
+            </circle>
+            <circle cx="${x(index)}" cy="${y(entry.accuracy)}" r="4" class="progress-chart-point accuracy">
+                <title>Test ${index + 1}: ${entry.accuracy}% accuracy</title>
+            </circle>
+            <text x="${x(index)}" y="${bottom + 22}" text-anchor="middle" class="progress-chart-axis-label">${index + 1}</text>
+        </g>
+    `).join('');
+
+    return `
+        <svg class="progress-chart-svg" viewBox="0 0 ${width} ${height}" role="img"
+             aria-label="WPM and accuracy over the last ${entries.length} tests">
+            <title>Recent typing performance</title>
+            <desc>Speed is read on the left axis in words per minute. Accuracy is read on the right axis as a percentage.</desc>
+            ${grid}
+            <polyline points="${wpmPoints}" class="progress-chart-line speed" />
+            <polyline points="${accuracyPoints}" class="progress-chart-line accuracy" />
+            ${points}
+        </svg>
+        <div class="progress-chart-legend" aria-label="Chart legend">
+            <span><i class="speed"></i> Speed (WPM)</span>
+            <span><i class="accuracy"></i> Accuracy (%)</span>
+        </div>
+    `;
+}
+
 function openProgressPanel() {
     closeFeaturePanels();
     achievementsPanel.classList.add('hidden');
     titlesPanel.classList.add('hidden');
 
-    const history = Array.isArray(userStats.history) ? userStats.history : [];
-    const maxWpm = Math.max(40, ...history.map(entry => entry.wpm));
-    const chart = history.length
-        ? history.slice(-10).map((entry, index) => `
-            <div class="progress-bar-column" title="${entry.wpm} WPM - ${entry.difficulty}">
-                <div class="bar" style="height:${Math.max(6, entry.wpm / maxWpm * 120)}px"></div>
-                <span>${history.length - 10 + index + 1 > 0 ? history.length - 10 + index + 1 : index + 1}</span>
-            </div>
-        `).join('')
-        : '<p class="text-gray-400 w-full text-center self-center">Complete a test to begin your journey.</p>';
+    const history = Array.isArray(userStats.history)
+        ? userStats.history.filter(entry => entry && Number.isFinite(entry.wpm) && Number.isFinite(entry.accuracy))
+        : [];
 
     progressPanel.innerHTML = `
         <div class="feature-panel-header">
@@ -1613,16 +1780,16 @@ function openProgressPanel() {
             <div class="progress-stat"><span>Accuracy</span><strong>${userStats.testsCompleted ? (userStats.totalAccuracy / userStats.testsCompleted).toFixed(1) : 0}%</strong></div>
             <div class="progress-stat"><span>Practice Time</span><strong>${formatTimePretty(userStats.totalTime)}</strong></div>
         </div>
-        <div class="progress-bars-header mt-5 mb-1">
-            <strong>Recent speed</strong>
-            <span class="text-xs text-gray-400">Last ${Math.min(history.length, 10)} tests</span>
-        </div>
-        <div class="progress-chart">${chart}</div>
         <div class="progress-bars-header mt-5 mb-2">
             <strong>Weak-key heatmap</strong>
             <span class="text-xs text-gray-400">Darker keys need more practice</span>
         </div>
         <div class="keyboard-heatmap">${createKeyboardHeatmap()}</div>
+        <div class="progress-bars-header mt-5 mb-1">
+            <strong>Recent performance</strong>
+            <span class="text-xs text-gray-400">Last ${Math.min(history.length, 10)} tests</span>
+        </div>
+        <div class="progress-chart">${createProgressChart(history)}</div>
     `;
 
     progressPanel.classList.remove('hidden');
@@ -1836,6 +2003,11 @@ function applyAccent(accent) {
 function setFocusMode(enabled) {
     localStorage.setItem('zenMode', String(enabled));
     document.body.classList.toggle('zen-mode', enabled);
+    if (enabled) {
+        leftMenu.classList.add('-translate-x-full');
+        menuContent.classList.add('hidden');
+        closeDismissiblePanels();
+    }
     const focusModeToggle = document.getElementById('zen-mode-toggle');
     if (focusModeToggle) {
         focusModeToggle.classList.toggle('active', enabled);
@@ -1879,10 +2051,10 @@ function openShortcutsPanel() {
             </div>
             <div class="shortcut-row">
                 <span class="shortcut-keys"><kbd>Esc</kbd></span>
-                <div><strong>Close panels</strong><small>Dismiss an open panel or the Controls menu.</small></div>
+                <div><strong>Exit focus / close panels</strong><small>Exit focus mode, or dismiss an open panel.</small></div>
             </div>
         </div>
-        <p class="shortcut-note">Focus, sound, and help shortcuts work when no text field is focused. Retry and Next only work after a test ends, with menus and panels closed.</p>
+        <p class="shortcut-note">Shift shortcuts work when no text field is focused. Escape exits focus mode or closes open panels. Retry and Next only work after a test ends, with menus and panels closed.</p>
     `;
     shortcutsPanel.classList.remove('hidden');
     leftMenu.classList.add('-translate-x-full');
@@ -1920,7 +2092,16 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
         closeDismissiblePanels();
+        if (document.body.classList.contains('zen-mode')) {
+            setFocusMode(false);
+            if (!userInput.disabled) userInput.focus();
+        }
     }
+});
+
+document.getElementById('exit-focus-mode').addEventListener('click', () => {
+    setFocusMode(false);
+    if (!userInput.disabled) userInput.focus();
 });
 
 document.addEventListener('keydown', (event) => {
