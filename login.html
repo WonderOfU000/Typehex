@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log in | Typhex</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="auth-page text-white" data-auth-page="login">
+    <main class="auth-shell">
+        <section class="auth-card">
+            <a class="auth-brand" href="index.html">Typhex</a>
+            <p class="auth-kicker">Welcome back</p>
+            <h1>Log in</h1>
+            <form id="login-form" class="auth-form">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" autocomplete="email" required>
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+                <button type="submit">Log in</button>
+            </form>
+            <p id="auth-message" class="auth-message" role="status"></p>
+            <div class="auth-links">
+                <a href="reset-request.html">Forgot password?</a>
+                <span>New to Typhex? <a href="register.html">Create an account</a></span>
+            </div>
+        </section>
+    </main>
+    <script type="module" src="auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile | Typhex</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="auth-page text-white" data-protected-page data-auth-page="profile">
+    <main class="auth-shell">
+        <section class="auth-card profile-card">
+            <a class="auth-brand" href="index.html">Typhex</a>
+            <p class="auth-kicker">Account</p>
+            <h1>Your profile</h1>
+            <form id="profile-form" class="auth-form">
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" minlength="3" maxlength="30" autocomplete="username" required>
+                <label for="profile-email">Email</label>
+                <input id="profile-email" type="email" autocomplete="email" disabled>
+                <button type="submit">Save profile</button>
+            </form>
+            <p id="profile-message" class="auth-message" role="status"></p>
+            <div class="profile-actions">
+                <a class="auth-secondary-button" href="index.html">Back to Typhex</a>
+                <button id="profile-logout" type="button" class="auth-danger-button">Log out</button>
+            </div>
+        </section>
+    </main>
+    <script type="module" src="auth.js"></script>
+</body>
+</html>

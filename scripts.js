@@ -1,3 +1,53 @@
+import {
+    authReady,
+    currentSession,
+    getCurrentUserData,
+    saveUserData,
+    resetUserData
+} from './auth.js';
+
+await authReady;
+const persistedUserData = getCurrentUserData();
+
+function persistedSetting(key, fallback) {
+    const settings = persistedUserData?.settings;
+    if (settings && Object.prototype.hasOwnProperty.call(settings, key)) {
+        return settings[key] === 'true' || settings[key] === true
+            ? 'true'
+            : settings[key] === 'false' || settings[key] === false
+                ? 'false'
+                : String(settings[key]);
+    }
+    return localStorage.getItem(key) ?? String(fallback);
+}
+
+let cloudSaveTimer = null;
+function scheduleCloudSave(extraPatch = {}) {
+    if (!currentSession) return;
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = window.setTimeout(async () => {
+        await saveUserData({
+            progress: typeof userStats !== 'undefined' ? userStats : null,
+            achievements: typeof userAchievements !== 'undefined' ? userAchievements : null,
+            personal_bests: typeof personalBests !== 'undefined' ? personalBests : {},
+            settings: {
+                typingAccent: localStorage.getItem('typingAccent') || 'blue',
+                zenMode: localStorage.getItem('zenMode') || 'false',
+                liveStats: localStorage.getItem('liveStats') || 'true',
+                wordHighlighting: localStorage.getItem('wordHighlighting') || 'false',
+                allowBackspace: localStorage.getItem('allowBackspace') || 'true',
+                wordErrorShake: localStorage.getItem('wordErrorShake') || 'false',
+                keyPressMarker: localStorage.getItem('keyPressMarker') || 'false',
+                timedLimit: localStorage.getItem('timedLimit') || '0',
+                challengeModeEnabled: localStorage.getItem('challengeModeEnabled') || 'false',
+                soundEnabled: localStorage.getItem('soundEnabled') || 'false',
+                difficulty: localStorage.getItem('typingDifficulty') || 'easy'
+            },
+            ...extraPatch
+        });
+    }, 250);
+}
+
 const textToType = document.getElementById('text-to-type');
 const userInput = document.getElementById('user-input');
 const wpmValue = document.getElementById('wpm-value');
@@ -26,19 +76,20 @@ const profileName = document.getElementById('profile-name');
 const profileLevel = document.getElementById('profile-level');
 
 const STORAGE_KEY = 'typingTestStats';
-let soundEnabled = localStorage.getItem('soundEnabled') === 'true';
-const savedTypingFeedback = localStorage.getItem('wordErrorShake');
+let soundEnabled = persistedSetting('soundEnabled', 'false') === 'true';
+const savedTypingFeedback = persistedSetting('wordErrorShake', 'false');
 let typingFeedbackEnabled = savedTypingFeedback === 'true';
 if (savedTypingFeedback === null) {
     localStorage.setItem('wordErrorShake', 'false');
 }
-let keyPressMarkerEnabled = localStorage.getItem('keyPressMarker') === 'true';
+let keyPressMarkerEnabled = persistedSetting('keyPressMarker', 'false') === 'true';
 const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
 let soundContext;
 
 function setSoundEnabled(enabled) {
     soundEnabled = enabled;
     localStorage.setItem('soundEnabled', String(enabled));
+    scheduleCloudSave();
     const soundToggle = document.getElementById('sound-toggle');
     if (soundToggle) soundToggle.checked = enabled;
 }
@@ -246,7 +297,7 @@ let activePracticeModes = new Set();
 let timedLimit = 0;
 let timedRemaining = 0;
 let activeTimedLimit = 0;
-let challengeModeEnabled = localStorage.getItem('challengeModeEnabled') === 'true';
+let challengeModeEnabled = persistedSetting('challengeModeEnabled', 'false') === 'true';
 
 const timedModeSelect = document.getElementById('timed-mode');
 const challengeModeToggle = document.getElementById('challenge-mode-toggle');
@@ -300,7 +351,9 @@ function updateChallengeModeControls() {
     updateAllowCorrectionsControl();
 }
 
-let personalBests = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+let personalBests = persistedUserData
+    ? persistedUserData.personal_bests || {}
+    : JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
 
 // Add after other constants
 const ACHIEVEMENTS_KEY = 'typingAchievements';
@@ -390,7 +443,9 @@ const TITLE_COLLECTION = [
     { id: 'legend_of_consistency', rank: 22, name: 'Legend of Consistency', icon: '🏆', difficulty: 'Legendary', style: 'legendary', description: 'Complete Daily Training for 150 consecutive days.', minDailyStreak: 150 }
 ];
 
-let userAchievements = JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) || '{"unlocked": [], "streakData": {"count": 0, "lastWpm": 0}}');
+let userAchievements = persistedUserData
+    ? persistedUserData.achievements || { unlocked: [], streakData: { count: 0, lastWpm: 0 } }
+    : JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) || '{"unlocked": [], "streakData": {"count": 0, "lastWpm": 0}}');
 if (!Array.isArray(userAchievements.unlocked)) userAchievements.unlocked = [];
 if (!userAchievements.difficultyByAchievement) userAchievements.difficultyByAchievement = {};
 if (!Array.isArray(userAchievements.earnedTitles)) userAchievements.earnedTitles = [];
@@ -488,6 +543,7 @@ function checkAchievements(wpm, accuracy, timeSpent, completedPrompt) {
 
     // Save achievements
     localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(userAchievements));
+    scheduleCloudSave();
 
     // Show notifications for new achievements
     if (newAchievements.length > 0) {
@@ -549,6 +605,7 @@ function syncTypingTitles(showPromotion) {
     profileLevel.textContent = `${equippedTitle.icon} ${equippedTitle.name}`;
     localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(userAchievements));
     localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
+    scheduleCloudSave();
 
     if (showPromotion && equippedTitle.rank > previousTitle.rank) {
         showLevelUpNotification(equippedTitle);
@@ -754,12 +811,14 @@ hardMode.addEventListener('click', () => {
 timedModeSelect.addEventListener('change', (e) => {
     timedLimit = Number(e.target.value);
     localStorage.setItem('timedLimit', String(timedLimit));
+    scheduleCloudSave();
     if (!challengeModeEnabled || !challengeTargets[difficulty]) startTest();
 });
 
 challengeModeToggle.addEventListener('change', (e) => {
     challengeModeEnabled = e.target.checked;
     localStorage.setItem('challengeModeEnabled', String(challengeModeEnabled));
+    scheduleCloudSave();
     updateChallengeModeControls();
 
     if (challengeTargets[difficulty]) {
@@ -775,6 +834,8 @@ function setDifficulty(level) {
     selectedPracticeModes.clear();
     dailyChallengeBanner.classList.add('hidden');
     difficulty = level;
+    localStorage.setItem('typingDifficulty', level);
+    scheduleCloudSave();
     practiceText = buildDifficultyPrompt(difficulty);
     renderWordHighlighting('');
     updatePracticeModeSelection();
@@ -814,6 +875,7 @@ function markDailyTrainingComplete() {
     localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
     syncTypingTitles(true);
     localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(userAchievements));
+    scheduleCloudSave();
     updateDailyGoalDisplay();
 
     if (newAchievements.length > 0) {
@@ -1026,7 +1088,7 @@ function endTest(reason = '') {
     
     showMisspelledWords();
     savePersonalBest(difficulty, wpm, accuracy);
-    updateStats(wpm, accuracy, timeSpent);
+    updateStats(wpm, accuracy, timeSpent, completedPrompt ? practiceText : '');
     
     // Check and display achievements
     const newAchievements = checkAchievements(wpm, accuracy, timeSpent, completedPrompt);
@@ -1234,6 +1296,7 @@ document.addEventListener('keydown', (e) => {
             userStats.keyErrors[expected.toLowerCase()] = (userStats.keyErrors[expected.toLowerCase()] || 0) + 1;
             localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
             updateDailyGoalDisplay();
+            scheduleCloudSave();
         }
     }
     if (keyPressMarkerEnabled && e.key.length === 1 && document.activeElement === userInput) {
@@ -1290,6 +1353,7 @@ function savePersonalBest(difficulty, wpm, accuracy) {
     if (!personalBests[difficulty] || wpm > personalBests[difficulty].wpm) {
         personalBests[difficulty] = { wpm, accuracy, date: new Date().toISOString() };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(personalBests));
+        scheduleCloudSave();
         showPersonalBestAlert();
     }
 }
@@ -1317,12 +1381,16 @@ function showPersonalBestAlert() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    timedLimit = Number(localStorage.getItem('timedLimit') || 0);
+    timedLimit = Number(persistedSetting('timedLimit', 0));
     if (timedModeSelect) {
         timedModeSelect.value = String(timedLimit);
     }
 
-    setDifficulty('easy');  // Set default difficulty to easy
+    setDifficulty(persistedSetting('difficulty', 'easy') === 'easy'
+        || persistedSetting('difficulty', 'easy') === 'medium'
+        || persistedSetting('difficulty', 'easy') === 'hard'
+        ? persistedSetting('difficulty', 'easy')
+        : 'easy');
     startTest();
 
     // Initialize sound toggle
@@ -1365,13 +1433,34 @@ function validateInput(input, target) {
 }
 
 const STATS_KEY = 'typingTestStats';
-let userStats = JSON.parse(localStorage.getItem(STATS_KEY) || JSON.stringify({
+let userStats = persistedUserData
+    ? persistedUserData.progress || {
+        testsCompleted: 0,
+        totalAccuracy: 0,
+        bestWpm: 0,
+        totalWpm: 0,
+        avgWpm: 0,
+        totalTime: 0,
+        totalWordsTyped: 0,
+        level: 'Learner',
+        keyErrors: {},
+        dailyGoal: 5,
+        streak: 0,
+        lastPracticeDate: '',
+        dailyDate: '',
+        dailyTests: 0,
+        dailyTrainingStreak: 0,
+        lastDailyTrainingDate: '',
+        history: []
+    }
+    : JSON.parse(localStorage.getItem(STATS_KEY) || JSON.stringify({
     testsCompleted: 0,
     totalAccuracy: 0,
     bestWpm: 0,
     totalWpm: 0,
     avgWpm: 0,
     totalTime: 0,
+    totalWordsTyped: 0,
     level: 'Learner',
     keyErrors: {},
     dailyGoal: 5,
@@ -1437,10 +1526,14 @@ function showLevelUpNotification(level) {
 }
 
 // Modify updateStats function
-function updateStats(wpm, accuracy, timeSpent) {
+function updateStats(wpm, accuracy, timeSpent, completedPracticeText = '') {
     // Update test count and total time
     userStats.testsCompleted++;
     userStats.totalTime += timeSpent;
+    if (!Number.isFinite(userStats.totalWordsTyped)) userStats.totalWordsTyped = 0;
+    if (completedPracticeText) {
+        userStats.totalWordsTyped += completedPracticeText.trim().split(/\s+/).filter(Boolean).length;
+    }
     if (!userStats.keyErrors) userStats.keyErrors = {};
     if (!userStats.dailyGoal) userStats.dailyGoal = 5;
 
@@ -1493,6 +1586,7 @@ function updateStats(wpm, accuracy, timeSpent) {
 
     localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
     updateDailyGoalDisplay();
+    scheduleCloudSave();
 }
 
 function formatTimePretty(seconds) {
@@ -1658,6 +1752,7 @@ function equipTitle(titleId) {
     profileLevel.textContent = `${title.icon} ${title.name}`;
     localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(userAchievements));
     localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
+    scheduleCloudSave();
     updateTitlesPanel();
 }
 
@@ -1928,6 +2023,7 @@ function openSettingsPanel() {
         liveToggle.setAttribute('aria-checked', String(enabled));
         localStorage.setItem('liveStats', String(enabled));
         document.getElementById('real-time-stats').classList.toggle('hidden', !enabled);
+        scheduleCloudSave();
     });
 
     const wordHighlightToggle = settingsPanel.querySelector('#word-highlight-toggle');
@@ -1937,6 +2033,7 @@ function openSettingsPanel() {
         wordHighlightToggle.setAttribute('aria-checked', String(enabled));
         localStorage.setItem('wordHighlighting', String(enabled));
         renderWordHighlighting(userInput.value);
+        scheduleCloudSave();
     });
 
     const backspaceToggle = settingsPanel.querySelector('#backspace-toggle');
@@ -1946,6 +2043,7 @@ function openSettingsPanel() {
         backspaceToggle.classList.toggle('active', enabled);
         backspaceToggle.setAttribute('aria-checked', String(enabled));
         localStorage.setItem('allowBackspace', String(enabled));
+        scheduleCloudSave();
     });
 
     const typingFeedbackToggle = settingsPanel.querySelector('#typing-feedback-toggle');
@@ -1954,6 +2052,7 @@ function openSettingsPanel() {
         typingFeedbackToggle.classList.toggle('active', typingFeedbackEnabled);
         typingFeedbackToggle.setAttribute('aria-checked', String(typingFeedbackEnabled));
         localStorage.setItem('wordErrorShake', String(typingFeedbackEnabled));
+        scheduleCloudSave();
     });
 
     const keyPressMarkerToggle = settingsPanel.querySelector('#key-press-marker-toggle');
@@ -1962,6 +2061,7 @@ function openSettingsPanel() {
         keyPressMarkerToggle.classList.toggle('active', keyPressMarkerEnabled);
         keyPressMarkerToggle.setAttribute('aria-checked', String(keyPressMarkerEnabled));
         localStorage.setItem('keyPressMarker', String(keyPressMarkerEnabled));
+        scheduleCloudSave();
     });
 
     settingsPanel.querySelector('#use-custom-text').addEventListener('click', () => {
@@ -1982,10 +2082,18 @@ function openSettingsPanel() {
         userStats.dailyGoal = Number(e.target.value);
         localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
         updateDailyGoalDisplay();
+        scheduleCloudSave();
     });
 
-    settingsPanel.querySelector('.reset-progress').addEventListener('click', () => {
+    settingsPanel.querySelector('.reset-progress').addEventListener('click', async () => {
         if (!window.confirm('Reset all saved typing progress and personal stats?')) return;
+        try {
+            await resetUserData();
+        } catch (error) {
+            console.error('Unable to reset cloud progress.', error);
+            window.alert('Cloud progress could not be reset. Please try again.');
+            return;
+        }
         localStorage.removeItem(STATS_KEY);
         localStorage.removeItem(ACHIEVEMENTS_KEY);
         localStorage.removeItem(STORAGE_KEY);
@@ -1998,10 +2106,12 @@ function applyAccent(accent) {
     if (accent === 'violet') document.body.classList.add('accent-violet');
     if (accent === 'emerald') document.body.classList.add('accent-emerald');
     localStorage.setItem('typingAccent', accent);
+    scheduleCloudSave();
 }
 
 function setFocusMode(enabled) {
     localStorage.setItem('zenMode', String(enabled));
+    scheduleCloudSave();
     document.body.classList.toggle('zen-mode', enabled);
     if (enabled) {
         leftMenu.classList.add('-translate-x-full');
