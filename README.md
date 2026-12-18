@@ -192,3 +192,9 @@ comes back online or performs another save.
 
 Settings are applied only after authentication and cloud data loading complete.
 The protected page is hidden behind a loading indicator during that process.
+
+Character accuracy is tracked as matching typed characters divided by typed
+characters, aggregated across tests. Accuracy saved by earlier versions used a
+different word-based formula and cannot be recalculated from the stored
+summary; it is preserved, but the accurate character-based average starts with
+new tests and displays as unavailable until then.

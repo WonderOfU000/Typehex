@@ -22,28 +22,26 @@ function persistedSetting(key, fallback) {
 }
 
 let cloudSaveTimer = null;
+let pendingCloudPatch = {};
 function scheduleCloudSave(extraPatch = {}) {
     if (!currentSession) return;
+    const mergedPatch = { ...pendingCloudPatch, ...extraPatch };
+    if (pendingCloudPatch.settings || extraPatch.settings) {
+        mergedPatch.settings = {
+            ...(pendingCloudPatch.settings || {}),
+            ...(extraPatch.settings || {})
+        };
+    }
+    pendingCloudPatch = mergedPatch;
     clearTimeout(cloudSaveTimer);
     cloudSaveTimer = window.setTimeout(async () => {
+        const patch = pendingCloudPatch;
+        pendingCloudPatch = {};
         await saveUserData({
             progress: typeof userStats !== 'undefined' ? userStats : null,
             achievements: typeof userAchievements !== 'undefined' ? userAchievements : null,
             personal_bests: typeof personalBests !== 'undefined' ? personalBests : {},
-            settings: {
-                typingAccent: localStorage.getItem('typingAccent') || 'blue',
-                zenMode: localStorage.getItem('zenMode') || 'false',
-                liveStats: localStorage.getItem('liveStats') || 'true',
-                wordHighlighting: localStorage.getItem('wordHighlighting') || 'false',
-                allowBackspace: localStorage.getItem('allowBackspace') || 'true',
-                wordErrorShake: localStorage.getItem('wordErrorShake') || 'false',
-                keyPressMarker: localStorage.getItem('keyPressMarker') || 'false',
-                timedLimit: localStorage.getItem('timedLimit') || '0',
-                challengeModeEnabled: localStorage.getItem('challengeModeEnabled') || 'false',
-                soundEnabled: localStorage.getItem('soundEnabled') || 'false',
-                difficulty: localStorage.getItem('typingDifficulty') || 'easy'
-            },
-            ...extraPatch
+            ...patch
         });
     }, 250);
 }
@@ -75,7 +73,7 @@ const totalTime = document.getElementById('total-time');
 const profileName = document.getElementById('profile-name');
 const profileLevel = document.getElementById('profile-level');
 
-const STORAGE_KEY = 'typingTestStats';
+const STORAGE_KEY = 'typingPersonalBests';
 let soundEnabled = persistedSetting('soundEnabled', 'false') === 'true';
 const savedTypingFeedback = persistedSetting('wordErrorShake', 'false');
 let typingFeedbackEnabled = savedTypingFeedback === 'true';
@@ -89,9 +87,10 @@ let soundContext;
 function setSoundEnabled(enabled) {
     soundEnabled = enabled;
     localStorage.setItem('soundEnabled', String(enabled));
-    scheduleCloudSave();
+    scheduleCloudSave({ settings: { soundEnabled: String(enabled) } });
     const soundToggle = document.getElementById('sound-toggle');
     if (soundToggle) soundToggle.checked = enabled;
+    if (enabled) playTone(740, 0.14);
 }
 
 function playTone(frequency, duration, waveform = 'sine') {
@@ -100,25 +99,36 @@ function playTone(frequency, duration, waveform = 'sine') {
         return;
     }
 
-    soundContext ??= new AudioContextConstructor();
-    if (soundContext.state === 'suspended') {
-        void soundContext.resume().catch((error) => {
-            console.error('Unable to resume sound feedback.', error);
-        });
+    try {
+        soundContext ??= new AudioContextConstructor();
+    } catch (error) {
+        console.error('Unable to initialize sound feedback.', error);
+        return;
     }
 
-    const oscillator = soundContext.createOscillator();
-    const gain = soundContext.createGain();
-    const startTime = soundContext.currentTime;
-    oscillator.type = waveform;
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.08, startTime + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-    oscillator.connect(gain);
-    gain.connect(soundContext.destination);
-    oscillator.start(startTime);
-    oscillator.stop(startTime + duration);
+    const play = () => {
+        const startTime = soundContext.currentTime;
+        const oscillator = soundContext.createOscillator();
+        const gain = soundContext.createGain();
+        oscillator.type = waveform;
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.12, startTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        oscillator.connect(gain);
+        gain.connect(soundContext.destination);
+        oscillator.start(startTime);
+        oscillator.stop(startTime + duration);
+    };
+
+    if (soundContext.state !== 'running') {
+        void soundContext.resume()
+            .then(play)
+            .catch(error => console.error('Unable to resume sound feedback.', error));
+        return;
+    }
+
+    play();
 }
 
 const sampleTexts = {
@@ -351,9 +361,28 @@ function updateChallengeModeControls() {
     updateAllowCorrectionsControl();
 }
 
-let personalBests = persistedUserData
-    ? persistedUserData.personal_bests || {}
-    : JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+function readPersonalBestsFromLocalStorage() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        return normalizePersonalBests(saved);
+    } catch (error) {
+        console.error('Unable to read saved personal bests.', error);
+        return {};
+    }
+}
+
+function normalizePersonalBests(saved) {
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+    return Object.fromEntries(
+        Object.entries(saved).filter(([, best]) =>
+            best && Number.isFinite(Number(best.wpm)) && Number(best.wpm) >= 0
+        ).map(([level, best]) => [level, { ...best, wpm: Number(best.wpm) }])
+    );
+}
+
+let personalBests = normalizePersonalBests(
+    persistedUserData ? persistedUserData.personal_bests : readPersonalBestsFromLocalStorage()
+);
 
 // Add after other constants
 const ACHIEVEMENTS_KEY = 'typingAchievements';
@@ -494,20 +523,15 @@ function checkAchievements(wpm, accuracy, timeSpent, completedPrompt) {
         }
     });
 
-    // Update streak data
-    const streakData = userAchievements.streakData;
-    if (wpm >= streakData.lastWpm) {
-        streakData.count++;
-    } else {
-        streakData.count = 1;
-    }
-    streakData.lastWpm = wpm;
-
-    // Check consistency achievements
+    // Track consecutive tests at each achievement's required speed independently.
+    if (!userAchievements.consistencyStreaks) userAchievements.consistencyStreaks = {};
     achievements.consistency.forEach(achievement => {
-        if (!userAchievements.unlocked.includes(achievement.id) && 
-            streakData.count >= achievement.count && 
-            wpm >= achievement.wpmThreshold) {
+        const threshold = achievement.wpmThreshold;
+        const streak = wpm >= threshold
+            ? (userAchievements.consistencyStreaks[threshold] || 0) + 1
+            : 0;
+        userAchievements.consistencyStreaks[threshold] = streak;
+        if (!userAchievements.unlocked.includes(achievement.id) && streak >= achievement.count) {
             unlockAchievement(achievement);
         }
     });
@@ -564,7 +588,9 @@ function getTitleDifficultyCounts() {
 
 function getTitleDifficultyGroup(difficultyEarned) {
     if (['easy', 'medium', 'hard'].includes(difficultyEarned)) return difficultyEarned;
-    return difficultyEarned && difficultyEarned !== 'legacy' ? 'special' : null;
+    return difficultyEarned && !['legacy', 'daily_training'].includes(difficultyEarned)
+        ? 'special'
+        : null;
 }
 
 function syncTypingTitles(showPromotion) {
@@ -811,14 +837,14 @@ hardMode.addEventListener('click', () => {
 timedModeSelect.addEventListener('change', (e) => {
     timedLimit = Number(e.target.value);
     localStorage.setItem('timedLimit', String(timedLimit));
-    scheduleCloudSave();
+    scheduleCloudSave({ settings: { timedLimit: String(timedLimit) } });
     if (!challengeModeEnabled || !challengeTargets[difficulty]) startTest();
 });
 
 challengeModeToggle.addEventListener('change', (e) => {
     challengeModeEnabled = e.target.checked;
     localStorage.setItem('challengeModeEnabled', String(challengeModeEnabled));
-    scheduleCloudSave();
+    scheduleCloudSave({ settings: { challengeModeEnabled: String(challengeModeEnabled) } });
     updateChallengeModeControls();
 
     if (challengeTargets[difficulty]) {
@@ -835,27 +861,35 @@ function setDifficulty(level) {
     dailyChallengeBanner.classList.add('hidden');
     difficulty = level;
     localStorage.setItem('typingDifficulty', level);
-    scheduleCloudSave();
+    scheduleCloudSave({ settings: { typingDifficulty: level } });
     practiceText = buildDifficultyPrompt(difficulty);
     renderWordHighlighting('');
     updatePracticeModeSelection();
     updateChallengeModeControls();
 }
 
+function getUtcDateKey(date = new Date()) {
+    return date.toISOString().slice(0, 10);
+}
+
+function getPreviousUtcDateKey(dateKey = getUtcDateKey()) {
+    const previousDay = new Date(`${dateKey}T00:00:00Z`);
+    previousDay.setUTCDate(previousDay.getUTCDate() - 1);
+    return getUtcDateKey(previousDay);
+}
+
 function getDailyChallenge() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getUtcDateKey();
     const dayIndex = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86400000);
     return { ...dailyChallenges[dayIndex % dailyChallenges.length], date: today };
 }
 
 function markDailyTrainingComplete() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getUtcDateKey();
     if (!userStats.dailyTrainingStreak) userStats.dailyTrainingStreak = 0;
     if (userStats.lastDailyTrainingDate === today) return;
 
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayKey = yesterday.toISOString().slice(0, 10);
+    const yesterdayKey = getPreviousUtcDateKey(today);
 
     userStats.dailyTrainingStreak = userStats.lastDailyTrainingDate === yesterdayKey
         ? userStats.dailyTrainingStreak + 1
@@ -880,6 +914,15 @@ function markDailyTrainingComplete() {
 
     if (newAchievements.length > 0) {
         showAchievementNotifications(newAchievements);
+    }
+}
+
+function completeDailyGoalIfMet() {
+    if (
+        userStats.dailyDate === getUtcDateKey() &&
+        (userStats.dailyTests || 0) >= (userStats.dailyGoal || 5)
+    ) {
+        markDailyTrainingComplete();
     }
 }
 
@@ -970,8 +1013,17 @@ function setCustomPractice(text) {
 }
 
 function startTest() {
+    gsap.killTweensOf(resultsContainer);
+    resultsContainer.classList.add('hidden');
+    resultsContainer.style.removeProperty('display');
+    resultsContainer.style.removeProperty('opacity');
     userInput.value = '';
     userInput.disabled = false;
+    currentWpm.textContent = '0';
+    currentAccuracy.textContent = '0';
+    wpmValue.textContent = '0.0';
+    accuracyValue.textContent = '0.00';
+    charactersValue.textContent = '0';
     userInput.focus();
     clearInterval(timer);
     clearInterval(timerInterval);
@@ -1029,7 +1081,8 @@ function updateRealTimeStats() {
     if (!typingStarted) return;
     
     // Update accuracy
-    const accuracy = calculateAccuracy();
+    const accuracyCounts = calculateAccuracyCounts();
+    const accuracy = calculateAccuracy(accuracyCounts);
     currentAccuracy.textContent = accuracy;
     
     // Update WPM
@@ -1043,7 +1096,8 @@ function endTest(reason = '') {
     userInput.disabled = true;
     
     const wpm = parseFloat(wpmValue.textContent);
-    const accuracy = calculateAccuracy();
+    const accuracyCounts = calculateAccuracyCounts();
+    const accuracy = calculateAccuracy(accuracyCounts);
     const timeSpent = (new Date() - startTime) / 1000;
     const characterCount = userInput.value.length;
     const completedPrompt = userInput.value.length >= practiceText.length;
@@ -1088,12 +1142,14 @@ function endTest(reason = '') {
     
     showMisspelledWords();
     savePersonalBest(difficulty, wpm, accuracy);
-    updateStats(wpm, accuracy, timeSpent, completedPrompt ? practiceText : '');
+    updateStats(wpm, accuracy, timeSpent, userInput.value, accuracyCounts);
     
     // Check and display achievements
     const newAchievements = checkAchievements(wpm, accuracy, timeSpent, completedPrompt);
     displayResultsAchievements(newAchievements);
-    
+
+    resultsContainer.classList.remove('hidden');
+    gsap.set(resultsContainer, { display: 'block', opacity: 0 });
     gsap.to(resultsContainer, { 
         duration: 0.5, 
         opacity: 1, 
@@ -1135,11 +1191,27 @@ function displayResultsAchievements(newAchievements) {
     });
 }
 
-function calculateAccuracy() {
-    const typedText = userInput.value.trim().split(/\s+/);
-    const originalText = textToType.textContent.trim().split(/\s+/);
-    const correctWords = typedText.filter((word, idx) => word === originalText[idx]).length;
-    return ((correctWords / originalText.length) * 100).toFixed(2);
+function calculateAccuracyCounts(typedText = userInput.value, targetText = practiceText) {
+    let correctCharacters = 0;
+    for (let index = 0; index < typedText.length; index++) {
+        if (typedText[index] === targetText[index]) correctCharacters++;
+    }
+    return { correctCharacters, typedCharacters: typedText.length };
+}
+
+function calculateAccuracy(counts = calculateAccuracyCounts()) {
+    if (counts.typedCharacters === 0) return '0.00';
+    return ((counts.correctCharacters / counts.typedCharacters) * 100).toFixed(2);
+}
+
+function escapeHtml(text) {
+    return text.replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
 }
 
 function showMisspelledWords() {
@@ -1147,9 +1219,9 @@ function showMisspelledWords() {
     const originalText = textToType.textContent.trim().split(/\s+/);
     textToType.innerHTML = originalText.map((word, idx) => {
         if (word !== typedText[idx]) {
-            return `<span class="misspelled">${word}</span>`;
+            return `<span class="misspelled">${escapeHtml(word)}</span>`;
         }
-        return word;
+        return escapeHtml(word);
     }).join(' ');
 }
 
@@ -1190,7 +1262,7 @@ function renderWordHighlighting(typedValue) {
             className = 'word-active';
         }
         characterPosition = end;
-        return `<span class="${className}">${part}</span>`;
+        return `<span class="${className}">${escapeHtml(part)}</span>`;
     }).join('');
 }
 
@@ -1262,7 +1334,7 @@ userInput.addEventListener('input', (e) => {
     if (soundEnabled) {
         const isCorrect = e.target.value[e.target.value.length - 1] === 
             textToType.textContent[e.target.value.length - 1];
-        if (e.inputType === 'insertText') {
+        if (e.inputType?.startsWith('insert')) {
             if (isCorrect) {
                 playTone(620, 0.045);
             } else {
@@ -1289,7 +1361,7 @@ document.addEventListener('keydown', (e) => {
         e.preventDefault();
     }
 
-    if (e.key.length === 1 && typingStarted && document.activeElement === userInput) {
+    if (e.key.length === 1 && document.activeElement === userInput) {
         const expected = practiceText[userInput.value.length];
         if (expected && e.key.toLowerCase() !== expected.toLowerCase()) {
             if (!userStats.keyErrors) userStats.keyErrors = {};
@@ -1350,9 +1422,12 @@ function moveToNextSentence() {
 }
 
 function savePersonalBest(difficulty, wpm, accuracy) {
-    if (!personalBests[difficulty] || wpm > personalBests[difficulty].wpm) {
+    const currentBest = Number(personalBests[difficulty]?.wpm);
+    if (Number.isFinite(wpm) && wpm >= 0 &&
+        (!Number.isFinite(currentBest) || wpm > currentBest)) {
         personalBests[difficulty] = { wpm, accuracy, date: new Date().toISOString() };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(personalBests));
+        updatePersonalBestsDisplay();
         scheduleCloudSave();
         showPersonalBestAlert();
     }
@@ -1380,25 +1455,24 @@ function showPersonalBestAlert() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function initializeTypingApp() {
     timedLimit = Number(persistedSetting('timedLimit', 0));
     if (timedModeSelect) {
         timedModeSelect.value = String(timedLimit);
     }
 
-    setDifficulty(persistedSetting('difficulty', 'easy') === 'easy'
-        || persistedSetting('difficulty', 'easy') === 'medium'
-        || persistedSetting('difficulty', 'easy') === 'hard'
-        ? persistedSetting('difficulty', 'easy')
-        : 'easy');
+    const savedDifficulty = persistedSetting('typingDifficulty', 'easy');
+    setDifficulty(['easy', 'medium', 'hard'].includes(savedDifficulty) ? savedDifficulty : 'easy');
     startTest();
 
     // Initialize sound toggle
     const soundToggle = document.getElementById('sound-toggle');
-    soundToggle.checked = soundEnabled;
-    soundToggle.addEventListener('change', (e) => {
-        setSoundEnabled(e.target.checked);
-    });
+    if (soundToggle) {
+        soundToggle.checked = soundEnabled;
+        soundToggle.addEventListener('change', (e) => {
+            setSoundEnabled(e.target.checked);
+        });
+    }
 
     // Initialize personal bests display
     updatePersonalBestsDisplay();
@@ -1406,20 +1480,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // Initialize stats display
     bestWpm.textContent = userStats.bestWpm.toFixed(0);
     testsCount.textContent = userStats.testsCompleted;
-    avgAccuracy.textContent = userStats.testsCompleted ? 
-        (userStats.totalAccuracy / userStats.testsCompleted).toFixed(1) + '%' : '0%';
-    totalTime.textContent = Math.round(userStats.totalTime / 60) + ' min';
+    const averageAccuracy = getAverageAccuracy(userStats);
+    avgAccuracy.textContent = averageAccuracy === null ? '—' : `${averageAccuracy}%`;
+    avgAccuracy.title = averageAccuracy === null
+        ? 'Legacy word-based scores cannot be recalculated; accurate tracking starts with the next test.'
+        : 'Weighted character accuracy across tests recorded with the current calculation.';
+    totalTime.textContent = formatTimePretty(userStats.totalTime);
     profileLevel.textContent = userStats.level;
     syncTypingTitles(false);
     updateDailyGoalDisplay();
-});
+}
 
 function updatePersonalBestsDisplay() {
     ['easy', 'medium', 'hard'].forEach(level => {
         const pb = personalBests[level];
         const display = document.getElementById(`pb-${level}`);
-        if (pb) {
-            display.textContent = `${pb.wpm} WPM`;
+        if (display) {
+            const wpm = Number(pb?.wpm);
+            display.textContent = Number.isFinite(wpm) && wpm >= 0
+                ? `${wpm.toFixed(1)} WPM`
+                : '--';
         }
     });
 }
@@ -1432,6 +1512,13 @@ function validateInput(input, target) {
     return isCorrect;
 }
 
+function getAverageAccuracy(stats) {
+    const typed = Number(stats.accuracyTypedCharacters) || 0;
+    if (typed === 0) return null;
+    const correct = Math.min(typed, Number(stats.accuracyCorrectCharacters) || 0);
+    return ((correct / typed) * 100).toFixed(1);
+}
+
 const STATS_KEY = 'typingTestStats';
 let userStats = persistedUserData
     ? persistedUserData.progress || {
@@ -1442,6 +1529,9 @@ let userStats = persistedUserData
         avgWpm: 0,
         totalTime: 0,
         totalWordsTyped: 0,
+        accuracyVersion: 2,
+        accuracyCorrectCharacters: 0,
+        accuracyTypedCharacters: 0,
         level: 'Learner',
         keyErrors: {},
         dailyGoal: 5,
@@ -1475,6 +1565,13 @@ let userStats = persistedUserData
 
 if (!Number.isFinite(userStats.dailyTrainingStreak)) userStats.dailyTrainingStreak = 0;
 if (typeof userStats.lastDailyTrainingDate !== 'string') userStats.lastDailyTrainingDate = '';
+if (userStats.accuracyVersion !== 2) {
+    userStats.accuracyVersion = 2;
+    userStats.accuracyCorrectCharacters = 0;
+    userStats.accuracyTypedCharacters = 0;
+}
+if (!Number.isFinite(userStats.accuracyCorrectCharacters)) userStats.accuracyCorrectCharacters = 0;
+if (!Number.isFinite(userStats.accuracyTypedCharacters)) userStats.accuracyTypedCharacters = 0;
 
 toggleLeftMenu.addEventListener('click', () => {
     leftMenu.classList.toggle('-translate-x-full');
@@ -1526,22 +1623,18 @@ function showLevelUpNotification(level) {
 }
 
 // Modify updateStats function
-function updateStats(wpm, accuracy, timeSpent, completedPracticeText = '') {
+function updateStats(wpm, accuracy, timeSpent, typedText = '', accuracyCounts = calculateAccuracyCounts(typedText)) {
     // Update test count and total time
     userStats.testsCompleted++;
     userStats.totalTime += timeSpent;
     if (!Number.isFinite(userStats.totalWordsTyped)) userStats.totalWordsTyped = 0;
-    if (completedPracticeText) {
-        userStats.totalWordsTyped += completedPracticeText.trim().split(/\s+/).filter(Boolean).length;
-    }
+    userStats.totalWordsTyped += typedText.trim().split(/\s+/).filter(Boolean).length;
     if (!userStats.keyErrors) userStats.keyErrors = {};
     if (!userStats.dailyGoal) userStats.dailyGoal = 5;
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getUtcDateKey();
     if (userStats.dailyDate !== today) {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        const yesterdayKey = yesterday.toISOString().slice(0, 10);
+        const yesterdayKey = getPreviousUtcDateKey(today);
         if (userStats.lastPracticeDate === yesterdayKey) {
             userStats.streak = (userStats.streak || 0) + 1;
         } else if (userStats.lastPracticeDate !== today) {
@@ -1551,14 +1644,14 @@ function updateStats(wpm, accuracy, timeSpent, completedPracticeText = '') {
         userStats.dailyTests = 0;
     }
     userStats.dailyTests = (userStats.dailyTests || 0) + 1;
-    if (userStats.dailyTests >= (userStats.dailyGoal || 5)) {
-        markDailyTrainingComplete();
-    }
+    completeDailyGoalIfMet();
     userStats.lastPracticeDate = today;
     
-    // Update accuracy tracking
-    userStats.totalAccuracy += parseFloat(accuracy);
-    userStats.avgAccuracy = (userStats.totalAccuracy / userStats.testsCompleted).toFixed(1);
+    // Track aggregate character accuracy; legacy word-based accuracy cannot be converted.
+    userStats.accuracyVersion = 2;
+    userStats.accuracyCorrectCharacters += accuracyCounts.correctCharacters;
+    userStats.accuracyTypedCharacters += accuracyCounts.typedCharacters;
+    userStats.avgAccuracy = getAverageAccuracy(userStats) || '0';
     
     // Update WPM tracking
     if (wpm > userStats.bestWpm) {
@@ -1573,6 +1666,7 @@ function updateStats(wpm, accuracy, timeSpent, completedPracticeText = '') {
     userStats.history.push({
         wpm: parseFloat(wpm.toFixed(1)),
         accuracy: parseFloat(parseFloat(accuracy).toFixed(1)),
+        accuracyVersion: 2,
         difficulty,
         date: new Date().toISOString()
     });
@@ -1582,6 +1676,7 @@ function updateStats(wpm, accuracy, timeSpent, completedPracticeText = '') {
     bestWpm.textContent = userStats.bestWpm.toFixed(0);
     testsCount.textContent = userStats.testsCompleted;
     avgAccuracy.textContent = userStats.avgAccuracy + '%';
+    avgAccuracy.title = 'Weighted character accuracy across tests recorded with the current calculation.';
     totalTime.textContent = formatTimePretty(userStats.totalTime);
 
     localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
@@ -1596,7 +1691,7 @@ function formatTimePretty(seconds) {
 }
 
 function updateDailyGoalDisplay() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getUtcDateKey();
     if (userStats.dailyDate !== today) {
         userStats.dailyTests = 0;
     }
@@ -1618,7 +1713,7 @@ function updateDailyGoalDisplay() {
 }
 
 // Add achievements panel handling
-const achievementsButton = document.querySelector('.nav-links button:nth-child(2)');
+const achievementsButton = document.getElementById('achievements-menu-button');
 const achievementsPanel = document.createElement('div');
 achievementsPanel.className = 'achievements-panel hidden';
 document.body.appendChild(achievementsPanel);
@@ -1795,7 +1890,9 @@ function createKeyboardHeatmap() {
 function createProgressChart(history) {
     const entries = history.slice(-10).map(entry => ({
         wpm: Math.max(0, entry.wpm),
-        accuracy: Math.min(100, Math.max(0, entry.accuracy))
+        accuracy: entry.accuracyVersion === 2 && Number.isFinite(entry.accuracy)
+            ? Math.min(100, Math.max(0, entry.accuracy))
+            : null
     }));
 
     if (!entries.length) {
@@ -1815,7 +1912,15 @@ function createProgressChart(history) {
         : left + index / (entries.length - 1) * (right - left);
     const y = value => bottom - value / 100 * plotHeight;
     const wpmPoints = entries.map((entry, index) => `${x(index)},${y(entry.wpm / maxWpm * 100)}`).join(' ');
-    const accuracyPoints = entries.map((entry, index) => `${x(index)},${y(entry.accuracy)}`).join(' ');
+    const accurateEntries = entries
+        .map((entry, index) => ({ ...entry, index }))
+        .filter(entry => entry.accuracy !== null);
+    const accuracyPoints = accurateEntries
+        .map(entry => `${x(entry.index)},${y(entry.accuracy)}`)
+        .join(' ');
+    const accuracyLine = accurateEntries.length > 1
+        ? `<polyline points="${accuracyPoints}" class="progress-chart-line accuracy" />`
+        : '';
     const grid = [0, 25, 50, 75, 100].map(value => `
         <g>
             <line x1="${left}" y1="${y(value)}" x2="${right}" y2="${y(value)}" class="progress-chart-gridline" />
@@ -1828,9 +1933,11 @@ function createProgressChart(history) {
             <circle cx="${x(index)}" cy="${y(entry.wpm / maxWpm * 100)}" r="4" class="progress-chart-point speed">
                 <title>Test ${index + 1}: ${entry.wpm} WPM</title>
             </circle>
-            <circle cx="${x(index)}" cy="${y(entry.accuracy)}" r="4" class="progress-chart-point accuracy">
-                <title>Test ${index + 1}: ${entry.accuracy}% accuracy</title>
-            </circle>
+            ${entry.accuracy === null ? '' : `
+                <circle cx="${x(index)}" cy="${y(entry.accuracy)}" r="4" class="progress-chart-point accuracy">
+                    <title>Test ${index + 1}: ${entry.accuracy}% character accuracy</title>
+                </circle>
+            `}
             <text x="${x(index)}" y="${bottom + 22}" text-anchor="middle" class="progress-chart-axis-label">${index + 1}</text>
         </g>
     `).join('');
@@ -1839,10 +1946,10 @@ function createProgressChart(history) {
         <svg class="progress-chart-svg" viewBox="0 0 ${width} ${height}" role="img"
              aria-label="WPM and accuracy over the last ${entries.length} tests">
             <title>Recent typing performance</title>
-            <desc>Speed is read on the left axis in words per minute. Accuracy is read on the right axis as a percentage.</desc>
+            <desc>Speed is read on the left axis in words per minute. Character accuracy is read on the right axis as a percentage; only tests using the current accuracy formula are included.</desc>
             ${grid}
             <polyline points="${wpmPoints}" class="progress-chart-line speed" />
-            <polyline points="${accuracyPoints}" class="progress-chart-line accuracy" />
+            ${accuracyLine}
             ${points}
         </svg>
         <div class="progress-chart-legend" aria-label="Chart legend">
@@ -1858,8 +1965,9 @@ function openProgressPanel() {
     titlesPanel.classList.add('hidden');
 
     const history = Array.isArray(userStats.history)
-        ? userStats.history.filter(entry => entry && Number.isFinite(entry.wpm) && Number.isFinite(entry.accuracy))
+        ? userStats.history.filter(entry => entry && Number.isFinite(entry.wpm))
         : [];
+    const averageAccuracy = getAverageAccuracy(userStats);
 
     progressPanel.innerHTML = `
         <div class="feature-panel-header">
@@ -1872,7 +1980,7 @@ function openProgressPanel() {
         <div class="progress-summary">
             <div class="progress-stat"><span>Personal Best</span><strong>${Math.round(userStats.bestWpm)} WPM</strong></div>
             <div class="progress-stat"><span>Average Speed</span><strong>${userStats.avgWpm || 0} WPM</strong></div>
-            <div class="progress-stat"><span>Accuracy</span><strong>${userStats.testsCompleted ? (userStats.totalAccuracy / userStats.testsCompleted).toFixed(1) : 0}%</strong></div>
+            <div class="progress-stat"><span>Accuracy</span><strong title="${averageAccuracy === null ? 'Legacy word-based scores cannot be recalculated.' : 'Weighted character accuracy.'}">${averageAccuracy === null ? '—' : `${averageAccuracy}%`}</strong></div>
             <div class="progress-stat"><span>Practice Time</span><strong>${formatTimePretty(userStats.totalTime)}</strong></div>
         </div>
         <div class="progress-bars-header mt-5 mb-2">
@@ -2023,7 +2131,7 @@ function openSettingsPanel() {
         liveToggle.setAttribute('aria-checked', String(enabled));
         localStorage.setItem('liveStats', String(enabled));
         document.getElementById('real-time-stats').classList.toggle('hidden', !enabled);
-        scheduleCloudSave();
+        scheduleCloudSave({ settings: { liveStats: String(enabled) } });
     });
 
     const wordHighlightToggle = settingsPanel.querySelector('#word-highlight-toggle');
@@ -2033,7 +2141,7 @@ function openSettingsPanel() {
         wordHighlightToggle.setAttribute('aria-checked', String(enabled));
         localStorage.setItem('wordHighlighting', String(enabled));
         renderWordHighlighting(userInput.value);
-        scheduleCloudSave();
+        scheduleCloudSave({ settings: { wordHighlighting: String(enabled) } });
     });
 
     const backspaceToggle = settingsPanel.querySelector('#backspace-toggle');
@@ -2043,7 +2151,7 @@ function openSettingsPanel() {
         backspaceToggle.classList.toggle('active', enabled);
         backspaceToggle.setAttribute('aria-checked', String(enabled));
         localStorage.setItem('allowBackspace', String(enabled));
-        scheduleCloudSave();
+        scheduleCloudSave({ settings: { allowBackspace: String(enabled) } });
     });
 
     const typingFeedbackToggle = settingsPanel.querySelector('#typing-feedback-toggle');
@@ -2052,7 +2160,7 @@ function openSettingsPanel() {
         typingFeedbackToggle.classList.toggle('active', typingFeedbackEnabled);
         typingFeedbackToggle.setAttribute('aria-checked', String(typingFeedbackEnabled));
         localStorage.setItem('wordErrorShake', String(typingFeedbackEnabled));
-        scheduleCloudSave();
+        scheduleCloudSave({ settings: { wordErrorShake: String(typingFeedbackEnabled) } });
     });
 
     const keyPressMarkerToggle = settingsPanel.querySelector('#key-press-marker-toggle');
@@ -2061,7 +2169,7 @@ function openSettingsPanel() {
         keyPressMarkerToggle.classList.toggle('active', keyPressMarkerEnabled);
         keyPressMarkerToggle.setAttribute('aria-checked', String(keyPressMarkerEnabled));
         localStorage.setItem('keyPressMarker', String(keyPressMarkerEnabled));
-        scheduleCloudSave();
+        scheduleCloudSave({ settings: { keyPressMarker: String(keyPressMarkerEnabled) } });
     });
 
     settingsPanel.querySelector('#use-custom-text').addEventListener('click', () => {
@@ -2082,6 +2190,7 @@ function openSettingsPanel() {
         userStats.dailyGoal = Number(e.target.value);
         localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
         updateDailyGoalDisplay();
+        completeDailyGoalIfMet();
         scheduleCloudSave();
     });
 
@@ -2106,12 +2215,12 @@ function applyAccent(accent) {
     if (accent === 'violet') document.body.classList.add('accent-violet');
     if (accent === 'emerald') document.body.classList.add('accent-emerald');
     localStorage.setItem('typingAccent', accent);
-    scheduleCloudSave();
+    scheduleCloudSave({ settings: { typingAccent: accent } });
 }
 
 function setFocusMode(enabled) {
     localStorage.setItem('zenMode', String(enabled));
-    scheduleCloudSave();
+    scheduleCloudSave({ settings: { zenMode: String(enabled) } });
     document.body.classList.toggle('zen-mode', enabled);
     if (enabled) {
         leftMenu.classList.add('-translate-x-full');
@@ -2247,3 +2356,9 @@ document.addEventListener('keydown', (event) => {
 applyAccent(localStorage.getItem('typingAccent') || 'blue');
 document.body.classList.toggle('zen-mode', localStorage.getItem('zenMode') === 'true');
 document.getElementById('real-time-stats').classList.toggle('hidden', localStorage.getItem('liveStats') === 'false');
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeTypingApp, { once: true });
+} else {
+    initializeTypingApp();
+}

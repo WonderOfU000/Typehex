@@ -7,30 +7,38 @@ body[data-auth-ready="true"][data-protected-page] {
     visibility: visible;
 }
 
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(167, 131, 93, 0.18) transparent;
+}
+
+*::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(167, 131, 93, 0.16);
+}
+
+*:hover::-webkit-scrollbar-thumb {
+    background: rgba(167, 131, 93, 0.3);
+}
+
+*::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
 #left-menu {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(167, 131, 93, 0.18) transparent;
-}
-
-#left-menu::-webkit-scrollbar {
-    width: 5px;
-}
-
-#left-menu::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-#left-menu::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: rgba(167, 131, 93, 0.16);
-}
-
-#left-menu:hover::-webkit-scrollbar-thumb {
-    background: rgba(167, 131, 93, 0.3);
 }
 
 #left-menu > div {

@@ -96,7 +96,12 @@ function readLegacyUserData() {
     });
     const progress = parse('typingTestStats', null);
     const achievements = parse('typingAchievements', null);
-    const personalBests = parse('typingTestStats', null);
+    const storedPersonalBests = parse('typingPersonalBests', null);
+    const personalBestsHaveEntries = value =>
+        value && ['easy', 'medium', 'hard'].some(level => value[level]);
+    const personalBests = personalBestsHaveEntries(storedPersonalBests)
+        ? storedPersonalBests
+        : parse('typingTestStats', null);
 
     const hasProgress = progress && (
         Number(progress.testsCompleted) > 0 ||
@@ -152,9 +157,27 @@ function mergeProgress(cloudProgress, incomingProgress) {
         Number(cloudProgress.totalWordsTyped) || 0,
         Number(incomingProgress.totalWordsTyped) || 0
     );
-    merged.avgAccuracy = merged.testsCompleted
-        ? (merged.totalAccuracy / merged.testsCompleted).toFixed(1)
-        : '0';
+    merged.accuracyVersion = Math.max(
+        Number(cloudProgress.accuracyVersion) || 0,
+        Number(incomingProgress.accuracyVersion) || 0
+    );
+    if (merged.accuracyVersion === 2) {
+        merged.accuracyCorrectCharacters = Math.max(
+            Number(cloudProgress.accuracyCorrectCharacters) || 0,
+            Number(incomingProgress.accuracyCorrectCharacters) || 0
+        );
+        merged.accuracyTypedCharacters = Math.max(
+            Number(cloudProgress.accuracyTypedCharacters) || 0,
+            Number(incomingProgress.accuracyTypedCharacters) || 0
+        );
+        merged.avgAccuracy = merged.accuracyTypedCharacters
+            ? ((merged.accuracyCorrectCharacters / merged.accuracyTypedCharacters) * 100).toFixed(1)
+            : '0';
+    } else {
+        merged.avgAccuracy = merged.testsCompleted
+            ? (merged.totalAccuracy / merged.testsCompleted).toFixed(1)
+            : '0';
+    }
     merged.avgWpm = merged.testsCompleted
         ? (merged.totalWpm / merged.testsCompleted).toFixed(1)
         : '0';
@@ -256,7 +279,7 @@ export async function loadUserData(session) {
     if (!row) {
         const migrationOwner = localStorage.getItem('typehex:legacy-migration-owner');
         const legacy = readLegacyUserData();
-        const shouldMigrate = !migrationOwner &&
+        const shouldMigrate = (!migrationOwner || migrationOwner === userId) &&
             (legacy.progress || Object.keys(legacy.personal_bests).length ||
                 legacy.achievements || Object.keys(legacy.settings).length > 0);
 
@@ -269,10 +292,6 @@ export async function loadUserData(session) {
             revision: 0,
             updated_at: new Date().toISOString()
         };
-
-        if (shouldMigrate) {
-            localStorage.setItem('typehex:legacy-migration-owner', userId);
-        }
 
         const { error: migrationError } = await supabase
             .from('user_data')
@@ -290,10 +309,28 @@ export async function loadUserData(session) {
             showSaveStatus(
                 isMissingUserDataTable(migrationError)
                     ? 'Database setup needed — run the user_data SQL migration.'
-                    : 'Existing progress could not be migrated yet.',
+                    : 'Existing progress could not be migrated yet. It remains saved locally.',
                 'error'
             );
+        } else if (migrationError?.code === '23505') {
+            const { data: existing, error: reloadError } = await supabase
+                .from('user_data')
+                .select('*')
+                .eq('id', userId)
+                .maybeSingle();
+            if (reloadError) {
+                console.error('Unable to reload concurrently created user data.', reloadError);
+                showSaveStatus('Cloud data could not be refreshed yet.', 'warning');
+            } else if (existing) {
+                row = existing;
+                if (shouldMigrate) {
+                    localStorage.setItem('typehex:legacy-migration-owner', userId);
+                }
+            }
         } else {
+            if (shouldMigrate) {
+                localStorage.setItem('typehex:legacy-migration-owner', userId);
+            }
             row.revision = 1;
             row.updated_at = new Date().toISOString();
         }
@@ -314,6 +351,17 @@ export async function loadUserData(session) {
         }
     }
     return row;
+}
+
+function mergeSavePatches(pendingPatch, latestPatch) {
+    const merged = { ...pendingPatch, ...latestPatch };
+    if (pendingPatch.settings || latestPatch.settings) {
+        merged.settings = {
+            ...(pendingPatch.settings || {}),
+            ...(latestPatch.settings || {})
+        };
+    }
+    return merged;
 }
 
 export async function saveUserData(patch = {}, options = {}) {
@@ -341,7 +389,22 @@ export async function saveUserData(patch = {}, options = {}) {
 
     currentUserData = next;
     cacheUserData(userId, next);
-    localStorage.setItem(pendingSaveKey(userId), JSON.stringify(patch));
+    const pendingKey = pendingSaveKey(userId);
+    let pendingPatch = {};
+    const storedPendingPatch = localStorage.getItem(pendingKey);
+    if (storedPendingPatch) {
+        try {
+            const parsedPendingPatch = JSON.parse(storedPendingPatch);
+            if (parsedPendingPatch && typeof parsedPendingPatch === 'object' && !Array.isArray(parsedPendingPatch)) {
+                pendingPatch = parsedPendingPatch;
+            } else {
+                console.error('Ignoring invalid pending user-data patch.');
+            }
+        } catch (error) {
+            console.error('Unable to parse pending user-data patch.', error);
+        }
+    }
+    localStorage.setItem(pendingKey, JSON.stringify(mergeSavePatches(pendingPatch, patch)));
 
     try {
         let result = await supabase
@@ -419,7 +482,7 @@ export async function resetUserData() {
             progress: null,
             achievements: null,
             personal_bests: {},
-            settings: {},
+            settings: currentUserData?.settings || {},
             revision: currentRevision + 1,
             updated_at: new Date().toISOString()
         })
