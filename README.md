@@ -219,3 +219,14 @@ Typing races use Supabase Realtime presence and broadcast channels. Make sure
 Realtime is enabled for the Supabase project. Hosts create a room and share its
 invite link; room codes expire after 24 hours. Race participants see each
 other's usernames and live progress while in the room.
+
+## Solo Personal Bests
+
+After applying `supabase-competition.sql`, run
+[`supabase-solo-bests.sql`](./supabase-solo-bests.sql) in the Supabase SQL
+Editor. In Controls, turn on **Leaderboard mode** before starting a standard
+Easy, Medium, or Hard test. The mode stores only a user's best accuracy-adjusted
+score per difficulty and submits it to the community Personal Bests board.
+These solo results are separate from Global Leaderboards and do not include
+race scores, custom prompts, challenges, or runs already underway when the mode
+was enabled. The board displays usernames and best scores to signed-in users.

@@ -5,7 +5,7 @@ import {
     saveUserData,
     resetUserData
 } from './auth.js';
-import { submitTypingResult } from './competition-api.js';
+import { submitSoloPersonalBest, submitTypingResult } from './competition-api.js';
 
 await authReady;
 const persistedUserData = getCurrentUserData();
@@ -306,13 +306,53 @@ let activeDailyChallenge = null;
 let selectedPracticeModes = new Set();
 let activePracticeModes = new Set();
 let timedLimit = 0;
+let customTimedLimit = 60;
 let timedRemaining = 0;
 let activeTimedLimit = 0;
 let challengeModeEnabled = persistedSetting('challengeModeEnabled', 'false') === 'true';
+let soloLeaderboardModeEnabled = persistedSetting('soloLeaderboardModeEnabled', 'false') === 'true';
+let personalBestModeForCurrentRun = soloLeaderboardModeEnabled;
+let personalBestRunEligible = false;
 
 const timedModeSelect = document.getElementById('timed-mode');
+const customTimedLimitContainer = document.getElementById('custom-timed-limit-container');
+const customTimedLimitInput = document.getElementById('custom-timed-limit');
+const customTimedLimitHelp = document.getElementById('custom-timed-limit-help');
 const challengeModeToggle = document.getElementById('challenge-mode-toggle');
 const challengeModeHelp = document.getElementById('challenge-mode-help');
+const leaderboardModeToggle = document.getElementById('leaderboard-mode-toggle');
+const timedLimitPresets = new Set([0, 5, 10, 15, 30, 60, 300]);
+const MAX_TIMED_LIMIT_SECONDS = 3600;
+
+function isValidCustomTimedLimit(seconds) {
+    return Number.isInteger(seconds) && seconds >= 1 && seconds <= MAX_TIMED_LIMIT_SECONDS;
+}
+
+function saveTimedLimit(seconds, customSeconds = null) {
+    timedLimit = seconds;
+    localStorage.setItem('timedLimit', String(seconds));
+    const settings = { timedLimit: String(seconds) };
+    if (customSeconds !== null) {
+        customTimedLimit = customSeconds;
+        localStorage.setItem('customTimedLimit', String(customSeconds));
+        settings.customTimedLimit = String(customSeconds);
+    }
+    scheduleCloudSave({ settings });
+    if (!challengeModeEnabled || !challengeTargets[difficulty]) startTest();
+}
+
+function updateTimedLimitControls() {
+    const customSelected = timedModeSelect.value === 'custom';
+    customTimedLimitContainer.hidden = !customSelected;
+    customTimedLimitInput.disabled = isChallengeActive();
+}
+
+function isPersonalBestRunEligible() {
+    return ['easy', 'medium', 'hard'].includes(difficulty) &&
+        !isChallengeActive() &&
+        activePracticeModes.size === 0 &&
+        !activeDailyChallenge;
+}
 
 function buildDifficultyPrompt(level, useChallengeLength = challengeModeEnabled) {
     const sentencePool = [...sampleTexts[level]];
@@ -333,15 +373,31 @@ function isChallengeActive() {
     return challengeModeEnabled && Boolean(challengeTargets[difficulty]);
 }
 
+function isPersonalBestModeActive() {
+    return personalBestModeForCurrentRun && personalBestRunEligible;
+}
+
+function areCorrectionsLocked() {
+    return isChallengeActive() || isPersonalBestModeActive();
+}
+
+function correctionLockDescription() {
+    if (isChallengeActive()) {
+        return 'Locked during Challenge mode; your saved preference will be restored afterward.';
+    }
+    if (isPersonalBestModeActive()) {
+        return 'Locked during Leaderboard mode; corrections are disabled for ranked runs.';
+    }
+    return 'Enable Backspace while taking a test';
+}
+
 function updateAllowCorrectionsControl() {
     const backspaceToggle = document.getElementById('backspace-toggle');
     if (!backspaceToggle) return;
 
     const settingDescription = backspaceToggle.closest('.setting-row').querySelector('.setting-copy span');
-    backspaceToggle.disabled = isChallengeActive();
-    settingDescription.textContent = isChallengeActive()
-        ? 'Locked during Challenge mode; your saved preference will be restored afterward.'
-        : 'Enable Backspace while taking a test';
+    backspaceToggle.disabled = areCorrectionsLocked();
+    settingDescription.textContent = correctionLockDescription();
 }
 
 function updateChallengeModeControls() {
@@ -350,6 +406,7 @@ function updateChallengeModeControls() {
 
     challengeModeToggle.checked = challengeModeEnabled;
     timedModeSelect.disabled = challengeIsActive;
+    updateTimedLimitControls();
 
     if (challengeIsActive) {
         challengeModeHelp.textContent = `${difficulty[0].toUpperCase()}${difficulty.slice(1)} challenge: ${challengeTarget.sentences} sentences in ${challengeTarget.seconds} seconds. The selected timed-test setting is restored when challenge mode is off.`;
@@ -836,10 +893,39 @@ hardMode.addEventListener('click', () => {
 });
 
 timedModeSelect.addEventListener('change', (e) => {
-    timedLimit = Number(e.target.value);
-    localStorage.setItem('timedLimit', String(timedLimit));
-    scheduleCloudSave({ settings: { timedLimit: String(timedLimit) } });
-    if (!challengeModeEnabled || !challengeTargets[difficulty]) startTest();
+    if (e.target.value === 'custom') {
+        updateTimedLimitControls();
+        const customSeconds = Number(customTimedLimitInput.value);
+        if (!isValidCustomTimedLimit(customSeconds)) {
+            customTimedLimitInput.value = String(customTimedLimit);
+            customTimedLimitHelp.textContent = 'Invalid value; the previous custom time was kept. Choose 1 to 3,600 seconds.';
+            timedModeSelect.value = timedLimitPresets.has(timedLimit) ? String(timedLimit) : 'custom';
+            updateTimedLimitControls();
+            return;
+        }
+        customTimedLimitHelp.textContent = 'Choose 1 to 3,600 seconds.';
+        customTimedLimitInput.removeAttribute('aria-invalid');
+        saveTimedLimit(customSeconds, customSeconds);
+        return;
+    }
+
+    updateTimedLimitControls();
+    const seconds = Number(e.target.value);
+    saveTimedLimit(seconds);
+});
+
+customTimedLimitInput.addEventListener('change', () => {
+    const customSeconds = Number(customTimedLimitInput.value);
+    if (!isValidCustomTimedLimit(customSeconds)) {
+        customTimedLimitInput.value = String(customTimedLimit);
+        customTimedLimitHelp.textContent = 'Invalid value; the previous custom time was kept. Choose 1 to 3,600 seconds.';
+        customTimedLimitInput.removeAttribute('aria-invalid');
+        return;
+    }
+
+    customTimedLimitHelp.textContent = 'Choose 1 to 3,600 seconds.';
+    customTimedLimitInput.removeAttribute('aria-invalid');
+    saveTimedLimit(customSeconds, customSeconds);
 });
 
 challengeModeToggle.addEventListener('change', (e) => {
@@ -1020,6 +1106,10 @@ function startTest() {
     resultsContainer.style.removeProperty('opacity');
     userInput.value = '';
     userInput.disabled = false;
+    if (leaderboardModeToggle) leaderboardModeToggle.disabled = false;
+    personalBestModeForCurrentRun = soloLeaderboardModeEnabled;
+    personalBestRunEligible = isPersonalBestRunEligible();
+    updateAllowCorrectionsControl();
     currentWpm.textContent = '0';
     currentAccuracy.textContent = '0';
     wpmValue.textContent = '0.0';
@@ -1095,6 +1185,7 @@ function endTest(reason = '') {
     clearInterval(timer);
     clearInterval(timerInterval);
     userInput.disabled = true;
+    if (leaderboardModeToggle) leaderboardModeToggle.disabled = false;
     
     const wpm = parseFloat(wpmValue.textContent);
     const accuracyCounts = calculateAccuracyCounts();
@@ -1146,7 +1237,23 @@ function endTest(reason = '') {
     updateStats(wpm, accuracy, timeSpent, userInput.value, accuracyCounts);
     const leaderboardStatus = document.getElementById('leaderboard-save-status');
     if (leaderboardStatus) {
-        if (reason === 'mistake' || userInput.value.length === 0) {
+        if (personalBestModeForCurrentRun) {
+            if (!personalBestRunEligible) {
+                leaderboardStatus.textContent = 'Only standard Easy, Medium, and Hard runs count for Personal Bests; this run was not added to either board.';
+            } else if (reason === 'mistake' || userInput.value.length === 0) {
+                leaderboardStatus.textContent = 'This run was not added to Personal Bests. Finish a standard run without a Challenge-mode mistake.';
+            } else {
+                leaderboardStatus.textContent = 'Checking your Personal Best…';
+                void submitSoloPersonalBest(wpm, accuracy, difficulty).then(isNewBest => {
+                    leaderboardStatus.textContent = isNewBest
+                        ? 'New Personal Best saved to the community board.'
+                        : 'Run complete; your Personal Best remains unchanged.';
+                }).catch(error => {
+                    console.error('Unable to save the solo result to Personal Bests.', error);
+                    leaderboardStatus.textContent = 'Could not save your Personal Best. Check the solo leaderboard migration.';
+                });
+            }
+        } else if (reason === 'mistake' || userInput.value.length === 0) {
             leaderboardStatus.textContent = 'Finish a practice run to submit a leaderboard score.';
         } else {
             leaderboardStatus.textContent = 'Saving score to the global leaderboards…';
@@ -1300,6 +1407,7 @@ userInput.addEventListener('input', (e) => {
     if (!typingStarted) {
         startTime = new Date();
         typingStarted = true;
+        if (leaderboardModeToggle) leaderboardModeToggle.disabled = true;
         timer = setInterval(updateRealTimeStats, 1000);
         startTimer();
     }
@@ -1372,7 +1480,7 @@ userInput.addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Backspace' && document.activeElement === userInput &&
-        (isChallengeActive() || localStorage.getItem('allowBackspace') === 'false')) {
+        (areCorrectionsLocked() || localStorage.getItem('allowBackspace') === 'false')) {
         e.preventDefault();
     }
 
@@ -1471,9 +1579,31 @@ function showPersonalBestAlert() {
 }
 
 function initializeTypingApp() {
-    timedLimit = Number(persistedSetting('timedLimit', 0));
-    if (timedModeSelect) {
-        timedModeSelect.value = String(timedLimit);
+    const savedTimedLimit = Number(persistedSetting('timedLimit', 0));
+    timedLimit = Number.isInteger(savedTimedLimit) && savedTimedLimit >= 0 &&
+        savedTimedLimit <= MAX_TIMED_LIMIT_SECONDS ? savedTimedLimit : 0;
+    const savedCustomTimedLimit = Number(persistedSetting('customTimedLimit', 60));
+    customTimedLimit = isValidCustomTimedLimit(savedCustomTimedLimit)
+        ? savedCustomTimedLimit
+        : (!timedLimitPresets.has(timedLimit) && isValidCustomTimedLimit(timedLimit) ? timedLimit : 60);
+    timedModeSelect.value = timedLimitPresets.has(timedLimit) ? String(timedLimit) : 'custom';
+    customTimedLimitInput.value = String(customTimedLimit);
+    updateTimedLimitControls();
+
+    if (leaderboardModeToggle) {
+        leaderboardModeToggle.checked = soloLeaderboardModeEnabled;
+        leaderboardModeToggle.addEventListener('change', event => {
+            soloLeaderboardModeEnabled = event.target.checked;
+            localStorage.setItem('soloLeaderboardModeEnabled', String(soloLeaderboardModeEnabled));
+            scheduleCloudSave({
+                settings: { soloLeaderboardModeEnabled: String(soloLeaderboardModeEnabled) }
+            });
+            if (!typingStarted || userInput.disabled) {
+                personalBestModeForCurrentRun = soloLeaderboardModeEnabled;
+                personalBestRunEligible = isPersonalBestRunEligible();
+            }
+            updateAllowCorrectionsControl();
+        });
     }
 
     const savedDifficulty = persistedSetting('typingDifficulty', 'easy');
@@ -2023,7 +2153,7 @@ function openSettingsPanel() {
     const liveStats = localStorage.getItem('liveStats') !== 'false';
     const wordHighlighting = localStorage.getItem('wordHighlighting') === 'true';
     const allowBackspace = localStorage.getItem('allowBackspace') !== 'false';
-    const challengeModeActive = isChallengeActive();
+    const correctionsLocked = areCorrectionsLocked();
     const typingFeedback = localStorage.getItem('wordErrorShake') === 'true';
     const keyPressMarker = localStorage.getItem('keyPressMarker') === 'true';
 
@@ -2080,8 +2210,8 @@ function openSettingsPanel() {
             <button class="toggle-control ${wordHighlighting ? 'active' : ''}" id="word-highlight-toggle" role="switch" aria-checked="${wordHighlighting}"></button>
         </div>
         <div class="setting-row">
-            <div class="setting-copy"><strong>Allow corrections</strong><span>${challengeModeActive ? 'Locked during Challenge mode; your saved preference will be restored afterward.' : 'Enable Backspace while taking a test'}</span></div>
-            <button class="toggle-control ${allowBackspace ? 'active' : ''}" id="backspace-toggle" role="switch" aria-checked="${allowBackspace}" ${challengeModeActive ? 'disabled' : ''}></button>
+            <div class="setting-copy"><strong>Allow corrections</strong><span>${correctionLockDescription()}</span></div>
+            <button class="toggle-control ${allowBackspace ? 'active' : ''}" id="backspace-toggle" role="switch" aria-checked="${allowBackspace}" ${correctionsLocked ? 'disabled' : ''}></button>
         </div>
         <div class="setting-row">
             <div class="setting-copy"><strong>Typing feedback</strong><span>Add subtle motion when a character is mistyped</span></div>
@@ -2161,7 +2291,7 @@ function openSettingsPanel() {
 
     const backspaceToggle = settingsPanel.querySelector('#backspace-toggle');
     backspaceToggle.addEventListener('click', () => {
-        if (isChallengeActive()) return;
+        if (areCorrectionsLocked()) return;
         const enabled = !backspaceToggle.classList.contains('active');
         backspaceToggle.classList.toggle('active', enabled);
         backspaceToggle.setAttribute('aria-checked', String(enabled));

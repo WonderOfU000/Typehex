@@ -32,7 +32,9 @@ const SETTINGS_KEYS = [
     'wordErrorShake',
     'keyPressMarker',
     'timedLimit',
+    'customTimedLimit',
     'challengeModeEnabled',
+    'soloLeaderboardModeEnabled',
     'soundEnabled',
     'typingDifficulty'
 ];
@@ -46,7 +48,9 @@ const SETTINGS_DEFAULTS = {
     wordErrorShake: 'false',
     keyPressMarker: 'false',
     timedLimit: '0',
+    customTimedLimit: '60',
     challengeModeEnabled: 'false',
+    soloLeaderboardModeEnabled: 'false',
     soundEnabled: 'false',
     typingDifficulty: 'easy'
 };

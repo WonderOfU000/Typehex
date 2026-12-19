@@ -2673,6 +2673,20 @@ body.text-white {
     color: #eee8dd;
 }
 
+#menu-content #custom-timed-limit {
+    border: 1px solid rgba(220, 202, 174, 0.22);
+    border-radius: 0.65rem;
+    background: #d8cebd;
+    color: #111111;
+    color-scheme: light;
+}
+
+#menu-content #custom-timed-limit:focus {
+    border-color: #bd8463;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(189, 132, 99, 0.16);
+}
+
 #test-container {
     border-color: rgba(220, 202, 174, 0.13);
     background: linear-gradient(135deg, rgba(42, 38, 32, 0.97), rgba(31, 29, 25, 0.98));
@@ -2913,7 +2927,8 @@ input[type="text"].text-black:focus {
 
 .accent-swatch.active { border-color: #eee8dd; }
 #sound-toggle,
-#challenge-mode-toggle { accent-color: var(--accent); }
+#challenge-mode-toggle,
+#leaderboard-mode-toggle { accent-color: var(--accent); }
 
 #menu-content #timed-mode:disabled {
     cursor: not-allowed;
