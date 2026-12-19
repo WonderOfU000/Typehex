@@ -1953,6 +1953,8 @@ input[type="text"].text-black:focus {
 }
 
 body {
+    display: flex;
+    flex-direction: column;
     min-height: 100vh;
     overflow-x: hidden;
     background:
@@ -1999,6 +2001,96 @@ body {
     max-width: 66rem;
     padding-top: 2.5rem;
     padding-bottom: 3.5rem;
+}
+
+.site-footer {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: auto;
+    margin-bottom: 0.75rem;
+}
+
+.site-footer-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.9rem, 2.1vw, 1.55rem);
+    padding: 0.55rem 1.25rem;
+}
+
+.site-footer-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    color: rgba(216, 206, 189, 0.34);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    text-decoration: none;
+    text-transform: lowercase;
+    transition: color 160ms ease, transform 160ms ease;
+}
+
+.site-footer-links a i {
+    font-size: 0.78rem;
+}
+
+.site-footer-links a:hover,
+.site-footer-links a:focus-visible {
+    color: rgba(224, 197, 170, 0.82);
+    transform: translateY(-1px);
+    outline: none;
+}
+
+.legal-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem;
+}
+
+.legal-card {
+    width: min(100%, 54rem);
+    margin: auto;
+}
+
+.legal-copy {
+    color: #d8cebd;
+    font-size: 0.92rem;
+    line-height: 1.75;
+}
+
+.legal-copy h2 {
+    margin: 1.5rem 0 0.4rem;
+    color: #f1eadf;
+    font-family: 'Manrope', sans-serif;
+    font-size: 1.1rem;
+}
+
+.legal-copy p {
+    margin: 0.5rem 0;
+}
+
+.legal-copy a,
+.legal-nav a {
+    color: #c0926f;
+    text-decoration: none;
+}
+
+.legal-copy a:hover,
+.legal-nav a:hover {
+    text-decoration: underline;
+}
+
+.legal-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin-top: 1.5rem;
+    font-size: 0.85rem;
 }
 
 .app-header {
@@ -2418,6 +2510,17 @@ body.screen-shake {
 @media (max-width: 640px) {
     .container.mx-auto.py-8 {
         padding-top: 4.75rem;
+    }
+
+    .site-footer-links {
+        max-width: 30rem;
+        flex-wrap: wrap;
+        gap: 0.85rem 1.1rem;
+        padding: 0.55rem 1rem;
+    }
+
+    .site-footer-links a {
+        font-size: 0.72rem;
     }
 
     .app-header {
