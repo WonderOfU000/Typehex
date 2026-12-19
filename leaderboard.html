@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Compare typing scores with the Typhex community.">
+    <title>Global Leaderboards | Typhex</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+</head>
+<body class="competition-page text-white" data-protected-page>
+    <div id="cloud-loading-status" class="cloud-loading-status" role="status" aria-live="polite">
+        <span></span> Loading your account…
+    </div>
+    <main class="competition-shell">
+        <header class="competition-header">
+            <a class="competition-brand" href="index.html">Typhex</a>
+            <nav class="competition-nav" aria-label="Competition navigation">
+                <a href="index.html"><i class="fas fa-keyboard" aria-hidden="true"></i> Practice</a>
+                <a href="race.html"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Race a friend</a>
+            </nav>
+        </header>
+        <section class="competition-card" aria-labelledby="leaderboard-title">
+            <p class="competition-kicker">Compete with the community</p>
+            <h1 id="leaderboard-title">Global Leaderboards</h1>
+            <p class="competition-description">Your best accuracy-adjusted score in each period is ranked. Score = WPM × accuracy percentage ÷ 100.</p>
+            <div class="leaderboard-periods" role="group" aria-label="Leaderboard period">
+                <button type="button" class="period-button active" data-period="daily" aria-pressed="true">Daily</button>
+                <button type="button" class="period-button" data-period="weekly" aria-pressed="false">Weekly</button>
+                <button type="button" class="period-button" data-period="all_time" aria-pressed="false">All time</button>
+            </div>
+            <p id="leaderboard-status" class="competition-status" role="status" aria-live="polite"></p>
+            <div class="leaderboard-table-wrap">
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Rank</th>
+                            <th scope="col">Username</th>
+                            <th scope="col">WPM</th>
+                            <th scope="col">Accuracy</th>
+                            <th scope="col">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-rows"></tbody>
+                </table>
+            </div>
+            <p class="competition-footnote">Only your username and typing results appear here—never your email. Daily and weekly periods use UTC and each board shows the best score per user.</p>
+        </section>
+    </main>
+    <script type="module" src="auth.js"></script>
+    <script type="module" src="leaderboard.js"></script>
+</body>
+</html>

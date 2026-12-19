@@ -95,6 +95,20 @@
                     <button id="shortcuts-menu-button" class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
                         <i class="fas fa-keyboard mr-2"></i> Shortcuts
                     </button>
+                    <details class="online-menu">
+                        <summary class="online-menu-trigger">
+                            <span><i class="fas fa-globe mr-2" aria-hidden="true"></i> Online</span>
+                            <i class="fas fa-chevron-down online-menu-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <div class="online-menu-options">
+                            <a href="leaderboard.html" class="competition-menu-link">
+                                <i class="fas fa-trophy mr-2" aria-hidden="true"></i> Global Leaderboards
+                            </a>
+                            <a href="race.html" class="competition-menu-link">
+                                <i class="fas fa-flag-checkered mr-2" aria-hidden="true"></i> Typing Race
+                            </a>
+                        </div>
+                    </details>
                     <button id="logout-button" class="w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition-colors">
                         <i class="fas fa-sign-out-alt mr-2"></i> Log out
                     </button>
@@ -258,6 +272,7 @@
                         <!-- Achievements will be inserted here -->
                     </div>
                 </div>
+                <p id="leaderboard-save-status" class="leaderboard-save-status" role="status" aria-live="polite"></p>
                 <div class="button-container flex gap-4 justify-center">
                     <button id="restart-button" class="flex items-center gap-2 px-6 py-3 bg-blue-500 rounded-lg hover:bg-blue-600 transition-colors">
                         <i class="fas fa-redo"></i>

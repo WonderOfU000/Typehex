@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Race a friend in a real-time Typhex typing competition.">
+    <title>Typing Race | Typhex</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+</head>
+<body class="competition-page text-white" data-protected-page>
+    <div id="cloud-loading-status" class="cloud-loading-status" role="status" aria-live="polite">
+        <span></span> Loading your account…
+    </div>
+    <main class="competition-shell">
+        <header class="competition-header">
+            <a class="competition-brand" href="index.html">Typhex</a>
+            <nav class="competition-nav" aria-label="Competition navigation">
+                <a href="index.html"><i class="fas fa-keyboard" aria-hidden="true"></i> Practice</a>
+                <a href="leaderboard.html"><i class="fas fa-trophy" aria-hidden="true"></i> Leaderboards</a>
+            </nav>
+        </header>
+        <section class="competition-card" aria-labelledby="race-title">
+            <p class="competition-kicker">Invite a friend and race live</p>
+            <h1 id="race-title">Multiplayer Typing Race</h1>
+            <p class="competition-description">Create a private room and share its invite link, or join a friend's room. Both players get the same prompt and countdown.</p>
+
+            <div id="race-setup" class="race-setup">
+                <button id="create-race-button" class="competition-primary-button" type="button">
+                    <i class="fas fa-plus" aria-hidden="true"></i> Create a race
+                </button>
+                <div class="race-divider"><span>or join with a code</span></div>
+                <form id="join-race-form" class="race-join-form">
+                    <label class="sr-only" for="race-code">Race invite code</label>
+                    <input id="race-code" name="race-code" type="text" autocomplete="off" placeholder="Paste an invite code or link" required>
+                    <button class="competition-secondary-button" type="submit">Join race</button>
+                </form>
+            </div>
+
+            <p id="race-status" class="competition-status" role="status" aria-live="polite"></p>
+
+            <section id="race-room" class="race-room" hidden aria-label="Race room">
+                <div class="race-room-heading">
+                    <div>
+                        <p class="competition-kicker">Invite a friend</p>
+                        <strong id="race-room-code"></strong>
+                    </div>
+                    <button id="copy-race-link" class="competition-secondary-button" type="button">
+                        <i class="fas fa-link" aria-hidden="true"></i> Copy invite link
+                    </button>
+                </div>
+                <p id="race-player-count" class="race-player-count">Waiting for another typist…</p>
+                <div id="race-players" class="race-players" aria-live="polite"></div>
+                <button id="start-race-button" class="competition-primary-button" type="button" disabled hidden>
+                    Start race
+                </button>
+            </section>
+
+            <section id="race-arena" class="race-arena" hidden aria-label="Typing race">
+                <p id="race-countdown" class="race-countdown" role="status" aria-live="assertive"></p>
+                <div id="race-prompt" class="race-prompt"></div>
+                <label class="sr-only" for="race-input">Type the race prompt</label>
+                <textarea id="race-input" rows="3" maxlength="500" placeholder="The race begins after the countdown…" disabled></textarea>
+                <div id="race-progress-list" class="race-progress-list"></div>
+                <p id="race-result" class="race-result" role="status" aria-live="polite"></p>
+            </section>
+            <p class="competition-footnote">Race scores also count toward the global leaderboards. Results are client-measured and intended for friendly competition.</p>
+        </section>
+    </main>
+    <script type="module" src="auth.js"></script>
+    <script type="module" src="race.js"></script>
+</body>
+</html>

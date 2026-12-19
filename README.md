@@ -148,14 +148,14 @@ In Supabase Dashboard, open **Authentication > URL Configuration**.
 Set the Site URL to the deployed GitHub Pages URL, for example:
 
 ```text
-https://wonderofu000.github.io/Typing-Detection/
+https://wonderofu000.github.io/Typehex/
 ```
 
 Add these Redirect URLs:
 
 ```text
-https://wonderofu000.github.io/Typing-Detection/index.html
-https://wonderofu000.github.io/Typing-Detection/reset-password.html
+https://wonderofu000.github.io/Typehex/index.html
+https://wonderofu000.github.io/Typehex/reset-password.html
 http://localhost:4173/index.html
 http://localhost:4173/reset-password.html
 ```
@@ -198,3 +198,24 @@ characters, aggregated across tests. Accuracy saved by earlier versions used a
 different word-based formula and cannot be recalculated from the stored
 summary; it is preserved, but the accurate character-based average starts with
 new tests and displays as unavailable until then.
+
+## Leaderboards and typing races
+
+After applying the main authentication SQL above, run
+[`supabase-competition.sql`](./supabase-competition.sql) in the Supabase SQL
+Editor. This creates the score and race-room tables and their access policies,
+plus the RPC functions used by the app. Sign in with an account to submit
+scores, view leaderboards, and create or join races. Existing locally stored
+scores are not uploaded to the global leaderboards; new practice runs and race
+results are submitted after the migration is installed.
+
+Leaderboard score is `WPM × accuracy / 100`. Daily and weekly periods use UTC,
+and each board ranks each user's best score for that period. Only usernames,
+WPM, accuracy, and the calculated score are returned to signed-in users; email
+addresses are not displayed. Results are client-measured and intended for
+friendly competition, not cheat-proof rankings.
+
+Typing races use Supabase Realtime presence and broadcast channels. Make sure
+Realtime is enabled for the Supabase project. Hosts create a room and share its
+invite link; room codes expire after 24 hours. Race participants see each
+other's usernames and live progress while in the room.

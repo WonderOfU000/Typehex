@@ -5,6 +5,7 @@ import {
     saveUserData,
     resetUserData
 } from './auth.js';
+import { submitTypingResult } from './competition-api.js';
 
 await authReady;
 const persistedUserData = getCurrentUserData();
@@ -1143,6 +1144,20 @@ function endTest(reason = '') {
     showMisspelledWords();
     savePersonalBest(difficulty, wpm, accuracy);
     updateStats(wpm, accuracy, timeSpent, userInput.value, accuracyCounts);
+    const leaderboardStatus = document.getElementById('leaderboard-save-status');
+    if (leaderboardStatus) {
+        if (reason === 'mistake' || userInput.value.length === 0) {
+            leaderboardStatus.textContent = 'Finish a practice run to submit a leaderboard score.';
+        } else {
+            leaderboardStatus.textContent = 'Saving score to the global leaderboards…';
+            void submitTypingResult(wpm, accuracy).then(() => {
+                leaderboardStatus.textContent = 'Score saved to the global leaderboards.';
+            }).catch(error => {
+                console.error('Unable to save the practice result to the leaderboard.', error);
+                leaderboardStatus.textContent = 'Score could not be saved to the global leaderboards.';
+            });
+        }
+    }
     
     // Check and display achievements
     const newAchievements = checkAchievements(wpm, accuracy, timeSpent, completedPrompt);
