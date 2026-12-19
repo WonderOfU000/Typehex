@@ -6,6 +6,7 @@ import {
     resetUserData
 } from './auth.js';
 import { submitSoloPersonalBest, submitTypingResult } from './competition-api.js';
+import { FEATURE_ACHIEVEMENTS, unlockFeatureAchievement } from './feature-achievements.js';
 
 await authReady;
 const persistedUserData = getCurrentUserData();
@@ -488,6 +489,12 @@ const achievements = {
         { id: 'challenge_hard_clear', name: 'Against the Clock', description: 'Clear a Hard challenge before time runs out', icon: '🔥', requirement: modes => modes.includes('hard') },
         { id: 'challenge_all_difficulties', name: 'Clockwork Champion', description: 'Clear Challenge mode on Easy, Medium, and Hard', icon: '🏆', requirement: modes => ['easy', 'medium', 'hard'].every(mode => modes.includes(mode)) }
     ],
+    featureModes: [FEATURE_ACHIEVEMENTS.customTime],
+    online: [
+        FEATURE_ACHIEVEMENTS.globalScore,
+        FEATURE_ACHIEVEMENTS.personalBest,
+        FEATURE_ACHIEVEMENTS.raceFinish
+    ],
     difficulty: [
         { id: 'master_easy', name: 'Easy Master', description: 'Complete an Easy test with 50+ WPM', icon: '🎓', difficulty: 'easy', minimumWpm: 50 },
         { id: 'master_medium', name: 'Medium Master', description: 'Complete a Medium test with 45+ WPM', icon: '🏆', difficulty: 'medium', minimumWpm: 45 },
@@ -527,7 +534,10 @@ const TITLE_COLLECTION = [
     { id: 'transcendent_keymaster', rank: 19, name: 'Transcendent Keymaster', icon: '👑', difficulty: 'Elite', style: 'elite', description: 'Earn 6 Elite achievements.', minElite: 6 },
     { id: 'daily_guardian', rank: 20, name: 'Daily Guardian', icon: '🌿', difficulty: 'Rare', style: 'rare', description: 'Complete Daily Training for 50 consecutive days.', minDailyStreak: 50 },
     { id: 'rhythm_keeper', rank: 21, name: 'Rhythm Keeper', icon: '🪵', difficulty: 'Rare', style: 'rare', description: 'Complete Daily Training for 100 consecutive days.', minDailyStreak: 100 },
-    { id: 'legend_of_consistency', rank: 22, name: 'Legend of Consistency', icon: '🏆', difficulty: 'Legendary', style: 'legendary', description: 'Complete Daily Training for 150 consecutive days.', minDailyStreak: 150 }
+    { id: 'legend_of_consistency', rank: 22, name: 'Legend of Consistency', icon: '🏆', difficulty: 'Legendary', style: 'legendary', description: 'Complete Daily Training for 150 consecutive days.', minDailyStreak: 150 },
+    { id: 'timekeeper', rank: 23, name: 'Timekeeper', icon: '⏱️', difficulty: 'Custom Time', style: 'special', description: 'Complete a test using a custom time limit.', requiresAchievement: 'custom_time_trial' },
+    { id: 'race_finisher', rank: 24, name: 'Race Finisher', icon: '🏁', difficulty: 'Online', style: 'special', description: 'Finish your first multiplayer typing race.', requiresAchievement: 'race_first_finish' },
+    { id: 'online_competitor', rank: 25, name: 'Online Competitor', icon: '🌐', difficulty: 'Online', style: 'special', description: 'Earn 2 achievements from online competitions.', minOnline: 2 }
 ];
 
 let userAchievements = persistedUserData
@@ -608,6 +618,15 @@ function checkAchievements(wpm, accuracy, timeSpent, completedPrompt) {
         }
     });
 
+    if (
+        timedModeSelect.value === 'custom' &&
+        activeTimedLimit === timedLimit &&
+        !isChallengeActive()
+    ) {
+        const customTimeAchievement = unlockFeatureAchievement('customTime', userAchievements);
+        if (customTimeAchievement) newAchievements.push(customTimeAchievement);
+    }
+
     // Check time-based challenges
     achievements.challenges.forEach(achievement => {
         if (!userAchievements.unlocked.includes(achievement.id) && achievement.requirement(userStats.totalTime)) {
@@ -635,6 +654,14 @@ function checkAchievements(wpm, accuracy, timeSpent, completedPrompt) {
     return newAchievements;
 }
 
+function awardOnlineAchievement(key) {
+    const achievement = unlockFeatureAchievement(key, userAchievements);
+    if (!achievement) return;
+    syncTypingTitles(true);
+    showAchievementNotifications([achievement]);
+    scheduleCloudSave();
+}
+
 function getTitleDifficultyCounts() {
     const counts = { easy: 0, medium: 0, hard: 0, special: 0 };
     userAchievements.unlocked.forEach(id => {
@@ -646,7 +673,7 @@ function getTitleDifficultyCounts() {
 
 function getTitleDifficultyGroup(difficultyEarned) {
     if (['easy', 'medium', 'hard'].includes(difficultyEarned)) return difficultyEarned;
-    return difficultyEarned && !['legacy', 'daily_training'].includes(difficultyEarned)
+    return difficultyEarned && !['legacy', 'daily_training', 'feature', 'online'].includes(difficultyEarned)
         ? 'special'
         : null;
 }
@@ -655,10 +682,13 @@ function syncTypingTitles(showPromotion) {
     const difficultyCounts = getTitleDifficultyCounts();
     const unlockedIds = new Set(userAchievements.unlocked);
     const eliteCount = achievements.elite.filter(achievement => unlockedIds.has(achievement.id)).length;
+    const onlineAchievementCount = achievements.online.filter(achievement => unlockedIds.has(achievement.id)).length;
     const eligibleTitles = TITLE_COLLECTION.filter(title => title.always ||
         (title.difficultyKey && difficultyCounts[title.difficultyKey] >= title.minDifficulty) ||
         (title.minElite && eliteCount >= title.minElite) ||
-        (title.minDailyStreak && (userStats.dailyTrainingStreak || 0) >= title.minDailyStreak));
+        (title.minDailyStreak && (userStats.dailyTrainingStreak || 0) >= title.minDailyStreak) ||
+        (title.requiresAchievement && unlockedIds.has(title.requiresAchievement)) ||
+        (title.minOnline && onlineAchievementCount >= title.minOnline));
     const previouslyEarned = new Set(userAchievements.earnedTitles);
 
     eligibleTitles.forEach(title => {
@@ -707,6 +737,18 @@ function getTitleRequirementProgress(title) {
     if (title.always) {
         return { progress: 1, target: 1, requirement: 'Starting title, unlocked automatically.', achievements: [] };
     }
+    if (title.requiresAchievement) {
+        const achievement = [...achievements.featureModes, ...achievements.online]
+            .find(item => item.id === title.requiresAchievement);
+        const earned = Boolean(achievement && earnedIds.has(achievement.id));
+        return {
+            progress: Number(earned),
+            target: 1,
+            requirement: `Unlock ${achievement?.name || 'the required feature achievement'}.`,
+            achievements: earned ? [achievement] : [],
+            eligibleAchievements: achievement ? [achievement] : []
+        };
+    }
     if (title.minDailyStreak) {
         const streak = userStats.dailyTrainingStreak || 0;
         const earnedAchievements = achievements.dailyTraining.filter(achievement =>
@@ -719,10 +761,20 @@ function getTitleRequirementProgress(title) {
             eligibleAchievements: achievements.dailyTraining
         };
     }
+    if (title.minOnline) {
+        const earnedAchievements = achievements.online.filter(achievement => earnedIds.has(achievement.id));
+        return {
+            progress: earnedAchievements.length,
+            target: title.minOnline,
+            requirement: `Earn ${title.minOnline} online competition achievements.`,
+            achievements: earnedAchievements,
+            eligibleAchievements: achievements.online
+        };
+    }
 
     const eligibleAchievements = title.minElite
         ? achievements.elite
-        : [...achievements.speedDemons, ...achievements.accuracy, ...achievements.consistency, ...achievements.challenges, ...achievements.challengeMode, ...achievements.difficulty, ...achievements.elite];
+        : [...achievements.speedDemons, ...achievements.accuracy, ...achievements.consistency, ...achievements.challenges, ...achievements.challengeMode, ...achievements.difficulty, ...achievements.featureModes, ...achievements.online, ...achievements.elite];
     const earnedAchievements = eligibleAchievements.filter(achievement => {
         if (!earnedIds.has(achievement.id)) return false;
         if (title.minElite) return true;
@@ -731,7 +783,7 @@ function getTitleRequirementProgress(title) {
 
     return {
         progress: earnedAchievements.length,
-        target: title.minElite || title.minDifficulty,
+        target: title.minElite || title.minDifficulty || title.minOnline,
         requirement: title.minElite
             ? `Earn ${title.minElite} Elite achievements.`
             : `Earn ${title.minDifficulty} achievement${title.minDifficulty === 1 ? '' : 's'} in ${title.difficulty}.`,
@@ -777,7 +829,11 @@ function renderTitleRoadmap() {
                                             const earnedDifficulty = userAchievements.difficultyByAchievement[achievement.id];
                                             const countsHere = title.minElite
                                                 ? userAchievements.unlocked.includes(achievement.id)
-                                                : getTitleDifficultyGroup(earnedDifficulty) === title.difficultyKey;
+                                                : title.minOnline
+                                                    ? userAchievements.unlocked.includes(achievement.id)
+                                                    : title.requiresAchievement
+                                                        ? achievement.id === title.requiresAchievement && userAchievements.unlocked.includes(achievement.id)
+                                                        : getTitleDifficultyGroup(earnedDifficulty) === title.difficultyKey;
                                             const status = countsHere
                                                 ? `Earned for ${title.difficulty}`
                                                 : earnedDifficulty && earnedDifficulty !== 'legacy'
@@ -1245,6 +1301,7 @@ function endTest(reason = '') {
             } else {
                 leaderboardStatus.textContent = 'Checking your Personal Best…';
                 void submitSoloPersonalBest(wpm, accuracy, difficulty).then(isNewBest => {
+                    if (isNewBest) awardOnlineAchievement('personalBest');
                     leaderboardStatus.textContent = isNewBest
                         ? 'New Personal Best saved to the community board.'
                         : 'Run complete; your Personal Best remains unchanged.';
@@ -1258,6 +1315,7 @@ function endTest(reason = '') {
         } else {
             leaderboardStatus.textContent = 'Saving score to the global leaderboards…';
             void submitTypingResult(wpm, accuracy).then(() => {
+                awardOnlineAchievement('globalScore');
                 leaderboardStatus.textContent = 'Score saved to the global leaderboards.';
             }).catch(error => {
                 console.error('Unable to save the practice result to the leaderboard.', error);
@@ -1788,7 +1846,9 @@ function updateStats(wpm, accuracy, timeSpent, typedText = '', accuracyCounts = 
         userStats.dailyDate = today;
         userStats.dailyTests = 0;
     }
-    userStats.dailyTests = (userStats.dailyTests || 0) + 1;
+    const dailyGoal = Math.max(1, Number(userStats.dailyGoal) || 5);
+    const dailyTests = Math.max(0, Number(userStats.dailyTests) || 0);
+    userStats.dailyTests = Math.min(dailyTests + 1, dailyGoal);
     completeDailyGoalIfMet();
     userStats.lastPracticeDate = today;
     
@@ -1840,8 +1900,14 @@ function updateDailyGoalDisplay() {
     if (userStats.dailyDate !== today) {
         userStats.dailyTests = 0;
     }
-    const target = userStats.dailyGoal || 5;
-    const count = userStats.dailyTests || 0;
+    const target = Math.max(1, Number(userStats.dailyGoal) || 5);
+    const storedCount = Math.max(0, Number(userStats.dailyTests) || 0);
+    const count = Math.min(storedCount, target);
+    if (userStats.dailyDate === today && count !== storedCount) {
+        userStats.dailyTests = count;
+        localStorage.setItem(STATS_KEY, JSON.stringify(userStats));
+        scheduleCloudSave();
+    }
     const dailyTrainingKicker = document.getElementById('daily-training-kicker');
     const dailyTrainingCompleted = count >= target || userStats.dailyChallengeDate === today;
     const streak = document.getElementById('daily-streak');
@@ -1894,6 +1960,7 @@ function updateAchievementsPanel() {
         ...achievements.challengeMode,
         ...achievements.difficulty
     ];
+    const featureAchievements = [...achievements.featureModes, ...achievements.online];
     const renderAchievement = achievement => `
         <div class="achievement-item ${userAchievements.unlocked.includes(achievement.id) ? 'unlocked golden' : 'locked'} ${achievement.tier === 'elite' ? 'elite-achievement' : ''}"
              data-id="${achievement.id}">
@@ -1924,6 +1991,12 @@ function updateAchievementsPanel() {
                 <h3>Milestones</h3>
                 <div class="achievements-grid">
                     ${standardAchievements.map(renderAchievement).join('')}
+                </div>
+            </section>
+            <section class="achievements-section">
+                <h3>Custom Time & Online Competitions</h3>
+                <div class="achievements-grid">
+                    ${featureAchievements.map(renderAchievement).join('')}
                 </div>
             </section>
             <section class="achievements-section elite-section">

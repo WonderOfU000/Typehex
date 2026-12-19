@@ -1,5 +1,6 @@
-import { authReady, currentSession, supabase } from './auth.js';
+import { authReady, currentSession, getCurrentUserData, saveUserData, supabase } from './auth.js';
 import { submitTypingResult } from './competition-api.js';
+import { unlockFeatureAchievement } from './feature-achievements.js';
 
 await authReady;
 
@@ -39,6 +40,24 @@ let latestProgress = new Map();
 let ownProgress = { progress: 0, wpm: 0, accuracy: 0, finished: false };
 
 if (currentSession) await initializeRace();
+
+function getRaceUserAchievements() {
+    const savedAchievements = getCurrentUserData()?.achievements;
+    if (savedAchievements && typeof savedAchievements === 'object' && !Array.isArray(savedAchievements)) {
+        return savedAchievements;
+    }
+
+    try {
+        const localAchievements = JSON.parse(localStorage.getItem('typingAchievements') || '{}');
+        if (localAchievements && typeof localAchievements === 'object' && !Array.isArray(localAchievements)) {
+            return localAchievements;
+        }
+    } catch (error) {
+        console.error('Unable to read achievements before recording a race reward.', error);
+    }
+
+    return { unlocked: [], earnedTitles: [], difficultyByAchievement: {} };
+}
 
 async function initializeRace() {
     const { data, error } = await supabase
@@ -375,12 +394,27 @@ async function finishRace(wpm, accuracy) {
     const roundedAccuracy = Number(accuracy.toFixed(1));
     resultMessage.textContent = `Finished at ${roundedWpm} WPM with ${roundedAccuracy}% accuracy. Saving your score…`;
 
+    let leaderboardScoreSaved = false;
     try {
         await submitTypingResult(roundedWpm, roundedAccuracy, 'race');
+        leaderboardScoreSaved = true;
         resultMessage.textContent = `Finished at ${roundedWpm} WPM with ${roundedAccuracy}% accuracy. Your score is on the global leaderboard.`;
     } catch (error) {
         console.error('Unable to save the race result.', error);
         resultMessage.textContent = 'Race complete, but the score could not be saved to the leaderboard.';
+    }
+
+    const userAchievements = getRaceUserAchievements();
+    const newFeatureAchievements = [];
+    if (leaderboardScoreSaved) {
+        const globalScoreAchievement = unlockFeatureAchievement('globalScore', userAchievements);
+        if (globalScoreAchievement) newFeatureAchievements.push(globalScoreAchievement);
+    }
+    const raceFinishAchievement = unlockFeatureAchievement('raceFinish', userAchievements);
+    if (raceFinishAchievement) newFeatureAchievements.push(raceFinishAchievement);
+    if (newFeatureAchievements.length) {
+        void saveUserData({ achievements: userAchievements });
+        resultMessage.textContent += ` Achievement unlocked: ${newFeatureAchievements.map(item => item.name).join(', ')}.`;
     }
 
     const broadcastStatus = await channel.send({
